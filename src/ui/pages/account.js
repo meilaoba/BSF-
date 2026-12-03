@@ -62,7 +62,7 @@ function accountToast(message, type){
   setTimeout(function(){ if(toast) toast.remove(); }, 3200);
 }
 
-const ACCOUNT_PASSWORD_CHANGE_ENABLED = false;
+const ACCOUNT_PASSWORD_CHANGE_ENABLED = true;
 
 function renderAccount(container){
   const roleLabel = accountRoleLabel();

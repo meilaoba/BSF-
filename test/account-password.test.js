@@ -11,8 +11,8 @@ const users = fs.readFileSync(path.join(root, 'src/ui/pages/users.js'), 'utf8');
 const apiClient = fs.readFileSync(path.join(root, 'src/ui/api-client.js'), 'utf8');
 const backendApi = fs.readFileSync(path.join(root, 'src/api/backend.js'), 'utf8');
 
-test('account password form is hidden while preserving backend wiring', () => {
-  assert.match(account, /const ACCOUNT_PASSWORD_CHANGE_ENABLED = false;/);
+test('account password form is visible and uses the backend wiring', () => {
+  assert.match(account, /const ACCOUNT_PASSWORD_CHANGE_ENABLED = true;/);
   assert.match(account, /\$\{passwordCard\}/);
   assert.match(account, /saveAccountPassword/);
   assert.match(account, /window\.BSF_API\.changePassword/);
@@ -33,7 +33,7 @@ test('account password form is hidden while preserving backend wiring', () => {
     "(() => { const container = { innerHTML:'' }; renderAccount(container); return container.innerHTML; })()",
     sandbox
   );
-  assert.doesNotMatch(html, /Change Password/);
+  assert.match(html, /Change Password/);
   assert.match(html, /Account Settings/);
   assert.match(apiClient, /changePassword:function\(data\)\{ return post\('\/auth\/change-password'/);
   assert.match(backendApi, /changePassword\(data\) \{ return http\.post\('\/auth\/change-password'/);
