@@ -32,6 +32,14 @@ test('vendor user routes expose query, assignment read and full replacement writ
   assert.match(auth, /router\.post\('\/api\/v1\/auth\/change-password'/);
   assert.match(auth, /changeVendorUserPassword\(/);
   assert.match(auth, /action: 'auth\.password\.change'/);
+  const passwordRoute = auth.slice(
+    auth.indexOf("router.post('/api/v1/auth/change-password'"),
+    auth.indexOf("router.post('/api/v1/auth/refresh'")
+  );
+  assert.match(passwordRoute, /loginWithVendor\(req\.auth\.user\.userName, currentPassword\)/);
+  assert.match(passwordRoute, /VENDOR_USER_IDENTITY_MISMATCH/);
+  assert.match(passwordRoute, /token: vendorAuth\.token/);
+  assert.doesNotMatch(passwordRoute, /getVendorAccessToken\(/);
 });
 
 test('vendor user identity is resolved server-side and assignments are verified after write', () => {

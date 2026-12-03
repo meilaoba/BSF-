@@ -350,19 +350,49 @@ export function registerAuthRoutes(router) {
 
   router.post('/api/v1/auth/change-password', async (req, res) => {
     if (!req.auth) throw new AppError('UNAUTHORIZED', 'Authentication required', { status: 401 });
-    const vendorUserId = Number(req.auth.user?.vendorUserId);
-    if (!Number.isInteger(vendorUserId) || vendorUserId < 1) {
+    const sessionVendorUserId = Number(req.auth.user?.vendorUserId);
+    if (!Number.isInteger(sessionVendorUserId) || sessionVendorUserId < 1) {
       throw new AppError('VENDOR_USER_NOT_LINKED', 'This account has no linked vendor identity', {
         status: 409,
       });
     }
     const body = await readJsonBody(req);
-    const token = await getVendorAccessToken(req.auth);
+    const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+    const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+    if (!currentPassword || currentPassword.length > 256) {
+      throw new ValidationError('The current password is required and must be at most 256 characters');
+    }
+    if (newPassword.length < 8 || newPassword.length > 256) {
+      throw new ValidationError('The new password must be between 8 and 256 characters');
+    }
+    if (currentPassword === newPassword) {
+      throw new ValidationError('The new password must be different from the current password');
+    }
+    let vendorAuth;
+    try {
+      vendorAuth = await loginWithVendor(req.auth.user.userName, currentPassword);
+    } catch (error) {
+      if (error?.code === 'INVALID_CREDENTIALS') {
+        throw new AppError('VENDOR_PASSWORD_INVALID', 'The current password is incorrect', {
+          status: 400,
+        });
+      }
+      throw error;
+    }
+    const authenticatedVendorUserId = Number(vendorAuth.vendorUser?.id);
+    if (!Number.isInteger(authenticatedVendorUserId)
+      || authenticatedVendorUserId !== sessionVendorUserId) {
+      throw new AppError(
+        'VENDOR_USER_IDENTITY_MISMATCH',
+        'The vendor account identity does not match the active session',
+        { status: 409 }
+      );
+    }
     const result = await changeVendorUserPassword({
-      token,
-      id: vendorUserId,
-      currentPassword: body.currentPassword,
-      newPassword: body.newPassword,
+      token: vendorAuth.token,
+      id: authenticatedVendorUserId,
+      currentPassword,
+      newPassword,
     });
     await audit({
       actorType: 'user',
@@ -371,7 +401,7 @@ export function registerAuthRoutes(router) {
       action: 'auth.password.change',
       entityType: 'user',
       entityId: req.auth.user.id,
-      metadata: { vendorUserId },
+      metadata: { vendorUserId: sessionVendorUserId },
       ip: clientIp(req),
       userAgent: String(req.headers['user-agent'] || '').slice(0, 500),
     });
