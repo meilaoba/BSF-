@@ -135,6 +135,10 @@ export const config = {
       userAddUrl: str('VENDOR_USER_ADD_URL', 'https://iot.creekscomposter.com:8888/user/add'),
       userListUrl: str('VENDOR_USER_LIST_URL', 'https://iot.creekscomposter.com:8888/user/list'),
       userUpdateUrl: str('VENDOR_USER_UPDATE_URL', 'https://iot.creekscomposter.com:8888/user/update'),
+      userImageUploadUrl: str(
+        'VENDOR_USER_IMAGE_UPLOAD_URL',
+        'https://iot.creekscomposter.com:8888/user/uploadUserImage'
+      ),
       userDeleteUrl: str('VENDOR_USER_DELETE_URL', 'https://iot.creekscomposter.com:8888/user/delete'),
       userResetPasswordUrl: str(
         'VENDOR_USER_RESET_PASSWORD_URL',

@@ -20,6 +20,7 @@ import { registerVendorUserRoutes } from './routes/vendor-users.js';
 import { registerVendorInformationRoutes } from './routes/vendor-information.js';
 import { registerDeviceDataRoutes } from './routes/device-data.js';
 import { registerAuthRoutes } from './routes/auth.js';
+import { registerAccountRoutes } from './routes/account.js';
 import { registerAnalyticsRoutes } from './routes/analytics.js';
 import { registerSettingsRoutes } from './routes/settings.js';
 import { registerExportRoutes } from './routes/exports.js';
@@ -34,6 +35,7 @@ import {
 
 const router = new Router();
 registerAuthRoutes(router);
+registerAccountRoutes(router);
 registerHealthRoutes(router);
 registerNotificationRoutes(router);
 registerDirectoryRoutes(router);

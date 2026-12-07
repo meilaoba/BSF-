@@ -52,13 +52,16 @@ export function sendError(res, err) {
   });
 }
 
-export async function readJsonBody(req) {
+export async function readJsonBody(req, { maxBytes = MAX_BODY_BYTES } = {}) {
   const chunks = [];
   let size = 0;
+  const limit = Number.isFinite(Number(maxBytes))
+    ? Math.max(1, Math.floor(Number(maxBytes)))
+    : MAX_BODY_BYTES;
 
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_BODY_BYTES) {
+    if (size > limit) {
       const err = new Error('Request body too large');
       err.code = 'PAYLOAD_TOO_LARGE';
       err.status = 413;

@@ -254,6 +254,7 @@ export async function updateVendorUser({
   if (name) body.userName = name;
   if (phone) body.mobile = phone;
   if (icon) body.userIcon = icon;
+  else if (userIcon === '') body.userIcon = '';
   if (state !== null) body.userState = state;
   if (Object.keys(body).length === 1) {
     throw new ValidationError('At least one vendor user field must be supplied');

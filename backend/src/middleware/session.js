@@ -368,6 +368,8 @@ export function applyDataScope(req, session) {
     || path === '/api/v1/auth/logout'
     || path === '/api/v1/auth/refresh'
     || path === '/api/v1/auth/change-password'
+    || path === '/api/v1/account'
+    || path.startsWith('/api/v1/account/')
     || path === '/api/v1/vendor-devices'
     || path === '/api/v1/vendor-devices/history'
     || path === '/api/v1/vendor-templates'

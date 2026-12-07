@@ -33,8 +33,9 @@ const publicExtensions = new Set([
 
 function securityHeaders() {
   const googleMapsSources = 'https://maps.googleapis.com https://maps.gstatic.com https://*.googleapis.com https://*.gstatic.com';
+  const vendorAvatarSources = 'https://iot.creekscomposter.com:8888';
   return {
-    'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: " + googleMapsSources + "; connect-src 'self' http://127.0.0.1:* http://localhost:* https://maps.googleapis.com https://maps.gstatic.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; worker-src 'self' blob:",
+    'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: " + googleMapsSources + ' ' + vendorAvatarSources + "; connect-src 'self' http://127.0.0.1:* http://localhost:* https://maps.googleapis.com https://maps.gstatic.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; worker-src 'self' blob:",
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'strict-origin-when-cross-origin',

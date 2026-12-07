@@ -147,6 +147,9 @@ test('a user without a machine can sign in but cannot read device data', () => {
   const passwordRequest = { url: '/api/v1/auth/change-password' };
   assert.doesNotThrow(() => applyDataScope(passwordRequest, session));
   assert.equal(passwordRequest.url, '/api/v1/auth/change-password');
+  const avatarRequest = { url: '/api/v1/account/avatar' };
+  assert.doesNotThrow(() => applyDataScope(avatarRequest, session));
+  assert.equal(avatarRequest.url, '/api/v1/account/avatar');
 
   const machinesRequest = { url: '/api/v1/machines?limit=1000' };
   assert.throws(

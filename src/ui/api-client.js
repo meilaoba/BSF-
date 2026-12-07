@@ -205,6 +205,8 @@
     refreshSession:function(){ return post('/auth/refresh', {}); },
     getProfile:function(){ return get('/auth/profile'); },
     changePassword:function(data){ return post('/auth/change-password', data); },
+    uploadAccountAvatar:function(data){ return post('/account/avatar', data); },
+    deleteAccountAvatar:function(){ return remove('/account/avatar'); },
     getClients:function(params){ return get('/clients', params); },
     createClient:function(data){ return post('/clients', data); },
     updateClient:function(id, data){ return put('/clients', Object.assign({}, data, { id:id })); },

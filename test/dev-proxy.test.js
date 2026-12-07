@@ -122,6 +122,7 @@ test('static server exposes an explicit frontend allowlist only', async () => {
   const response = await fetch(`http://127.0.0.1:${frontendPort}/`);
   const csp = response.headers.get('content-security-policy') || '';
   assert.match(csp, /img-src[^;]*https:\/\/\*\.googleapis\.com/);
+  assert.match(csp, /img-src[^;]*https:\/\/iot\.creekscomposter\.com:8888/);
   assert.doesNotMatch(csp, /(?:img-src|connect-src)[^;]*\shttps:(?:\s|;)/);
 });
 

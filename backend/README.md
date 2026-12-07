@@ -74,6 +74,8 @@ session; tenant roles are scoped by the backend.
 | POST | `/api/v1/auth/logout` | Revoke the current session |
 | POST | `/api/v1/auth/refresh` | Reserved until the vendor provides a refresh endpoint |
 | POST | `/api/v1/auth/change-password` | Change the signed-in vendor user's own password |
+| POST | `/api/v1/account/avatar` | Upload and persist the signed-in user's vendor avatar |
+| DELETE | `/api/v1/account/avatar` | Remove the signed-in user's vendor avatar |
 | GET | `/api/v1/health` | minimal public readiness status |
 | GET | `/api/v1/internal/health` | detailed status (service key or Master Admin) |
 | GET | `/api/v1/meta/providers` | is Email / WhatsApp configured yet |

@@ -49,7 +49,14 @@ function accountCurrentProfile(){
   const email = sessionUser.email
     || (record && record.email)
     || (username.includes('@') ? username : '—');
-  return { displayName:displayName, email:email, avatar:local.avatar || '' };
+  const hasSessionUser = Boolean(sessionUser.id || sessionUser.userName || sessionUser.email);
+  return {
+    displayName:displayName,
+    email:email,
+    avatar:hasSessionUser
+      ? bsfSafeImageUrl(sessionUser.avatarUrl)
+      : (bsfSafeImageUrl(local.avatar) || '')
+  };
 }
 
 function accountAvatarMarkup(profile, size, id){
@@ -111,7 +118,7 @@ function renderAccount(container){
           <div style="display:flex;flex-direction:column;gap:8px;">
             <label style="padding:8px 14px;background:#334155;border-radius:8px;color:#e2e8f0;font-size:12px;font-weight:600;cursor:pointer;text-align:center;">Upload Photo<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="handleAccountAvatarSelect(event)" style="display:none;" /></label>
             ${profile.avatar ? '<button onclick="removeAccountAvatar()" style="padding:7px 14px;background:#7f1d1d;border:none;border-radius:8px;color:#fff;font-size:12px;font-weight:600;cursor:pointer;">Remove Photo</button>' : ''}
-            <span style="color:#64748b;font-size:11px;">JPG / PNG, maximum 1 MB</span>
+            <span style="color:#64748b;font-size:11px;">JPG / PNG, maximum 10 MB</span>
           </div>
         </div>
         <label style="display:block;font-size:12px;color:#94a3b8;margin-bottom:6px;">Display Name</label>
@@ -131,7 +138,7 @@ function renderAccount(container){
 function handleAccountAvatarSelect(event){
   const file = event && event.target && event.target.files ? event.target.files[0] : null;
   if(!file) return;
-  if(file.size > 1024 * 1024){ accountToast('Image must be 1 MB or smaller', 'error'); event.target.value = ''; return; }
+  if(file.size > 10 * 1024 * 1024){ accountToast('Image must be 10 MB or smaller', 'error'); event.target.value = ''; return; }
   if(!['image/png','image/jpeg','image/webp','image/gif'].includes(String(file.type || '').toLowerCase())){
     accountToast('Use a PNG, JPG, WebP or GIF image', 'error');
     event.target.value = '';
@@ -139,24 +146,59 @@ function handleAccountAvatarSelect(event){
   }
   const reader = new FileReader();
   reader.onload = async function(){
-    const profile = accountLocalProfile();
-    profile.avatar = bsfSafeImageUrl(reader.result);
-    if(!profile.avatar){ accountToast('This image format is not allowed', 'error'); return; }
-    if(window.BSF_API_CONFIG && window.BSF_API_CONFIG.enabled){
-      try { await window.BSF_API.updateAccount({ avatar:profile.avatar }); }
-      catch(error){ accountToast('Avatar update failed: ' + error.message, 'error'); return; }
+    if(!window.BSF_API_CONFIG || !window.BSF_API_CONFIG.enabled || typeof window.BSF_API.uploadAccountAvatar !== 'function'){
+      accountToast('Avatar upload is temporarily unavailable', 'error');
+      return;
     }
-    accountSaveLocalProfile(profile);
+    const dataUrl = String(reader.result || '');
+    const marker = dataUrl.indexOf(',');
+    if(marker < 0){ accountToast('This image could not be read', 'error'); return; }
+    let result;
+    try {
+      result = await window.BSF_API.uploadAccountAvatar({
+        fileName:file.name,
+        mimeType:file.type,
+        dataBase64:dataUrl.slice(marker + 1)
+      });
+    } catch(error) {
+      accountToast('Avatar update failed: ' + error.message, 'error');
+      return;
+    }
+    applyAccountAvatar(result && result.avatarUrl);
     renderAccount(document.getElementById('page-content'));
-    accountToast((window.BSF_API_CONFIG && window.BSF_API_CONFIG.enabled) ? 'Avatar updated' : 'Avatar updated');
+    accountToast('Avatar updated');
   };
   reader.readAsDataURL(file);
 }
 
-function removeAccountAvatar(){
+function applyAccountAvatar(avatarUrl){
+  const safeAvatar = bsfSafeImageUrl(avatarUrl);
+  const sessionUser = accountSessionUser();
+  sessionUser.avatarUrl = safeAvatar || null;
+  if(window.BSF_SESSION && window.BSF_SESSION.user){
+    window.BSF_SESSION.user.avatarUrl = sessionUser.avatarUrl;
+  }
+  if(window.BSF_USER_PROFILE) window.BSF_USER_PROFILE.avatarUrl = sessionUser.avatarUrl;
+  if(window.BSF_CURRENT_USER) window.BSF_CURRENT_USER.avatarUrl = sessionUser.avatarUrl;
   const profile = accountLocalProfile();
-  delete profile.avatar;
+  if(safeAvatar) profile.avatar = safeAvatar;
+  else delete profile.avatar;
   accountSaveLocalProfile(profile);
+  applyStoredAccountProfile();
+}
+
+async function removeAccountAvatar(){
+  if(!window.BSF_API_CONFIG || !window.BSF_API_CONFIG.enabled || typeof window.BSF_API.deleteAccountAvatar !== 'function'){
+    accountToast('Avatar removal is temporarily unavailable', 'error');
+    return;
+  }
+  try {
+    await window.BSF_API.deleteAccountAvatar();
+  } catch(error) {
+    accountToast('Avatar removal failed: ' + error.message, 'error');
+    return;
+  }
+  applyAccountAvatar(null);
   renderAccount(document.getElementById('page-content'));
   accountToast('Avatar removed');
 }
