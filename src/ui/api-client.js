@@ -82,7 +82,11 @@
     const settings = options || {};
     const canRefresh = allowRefresh !== false;
     const controller = new AbortController();
-    const timer = setTimeout(function(){ controller.abort(); }, runtime.requestTimeoutMs);
+    const requestedTimeout = Number(settings.timeoutMs);
+    const timeoutMs = Number.isFinite(requestedTimeout) && requestedTimeout > 0
+      ? Math.max(1000, requestedTimeout)
+      : runtime.requestTimeoutMs;
+    const timer = setTimeout(function(){ controller.abort(); }, timeoutMs);
     const method = settings.method || 'GET';
     const csrfToken = method === 'GET' || method === 'HEAD' ? '' : readCookie('bsf_csrf');
     const url = runtime.apiBaseUrl + path + buildQuery(settings.params);
@@ -160,7 +164,7 @@
   }
 
   function get(path, params){ return request(path, { params:params }); }
-  function post(path, data){ return request(path, { method:'POST', data:data }); }
+  function post(path, data, options){ return request(path, Object.assign({ method:'POST', data:data }, options)); }
   function put(path, data){ return request(path, { method:'PUT', data:data }); }
   function del(path, data){ return request(path, { method:'DELETE', data:data }); }
   function idPath(base, id, suffix){ return base + '/' + encodeURIComponent(id) + (suffix || ''); }
@@ -205,7 +209,7 @@
     refreshSession:function(){ return post('/auth/refresh', {}); },
     getProfile:function(){ return get('/auth/profile'); },
     changePassword:function(data){ return post('/auth/change-password', data); },
-    uploadAccountAvatar:function(data){ return post('/account/avatar', data); },
+    uploadAccountAvatar:function(data){ return post('/account/avatar', data, { timeoutMs:120000 }); },
     deleteAccountAvatar:function(){ return remove('/account/avatar'); },
     getClients:function(params){ return get('/clients', params); },
     createClient:function(data){ return post('/clients', data); },

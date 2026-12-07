@@ -89,4 +89,8 @@ test('vendor user creation has a bounded time budget and structured error status
   assert.match(nginx, /proxy_read_timeout\s+60s/);
   assert.match(nginx, /location = \/api\/v1\/account\/avatar/);
   assert.match(nginx, /client_max_body_size\s+15m/);
+  assert.match(nginx, /client_body_timeout\s+120s/);
+  assert.match(nginx, /proxy_send_timeout\s+120s/);
+  assert.match(nginx, /proxy_read_timeout\s+120s/);
+  assert.match(nginx, /proxy_request_buffering off/);
 });

@@ -133,7 +133,7 @@ export async function uploadVendorUserImage({
   token,
   image,
   uploadUrl,
-  timeoutMs = config.auth.vendor.userTimeoutMs,
+  timeoutMs = config.auth.vendor.avatarTimeoutMs,
 } = {}) {
   const accessToken = typeof token === 'string' ? token.trim() : '';
   if (!accessToken) {
@@ -161,7 +161,7 @@ export async function uploadVendorUserImage({
         token: accessToken,
       },
       body: form,
-      signal: AbortSignal.timeout(Math.max(1000, Math.min(Number(timeoutMs) || 8000, 15000))),
+      signal: AbortSignal.timeout(Math.max(1000, Math.min(Number(timeoutMs) || 90000, 120000))),
     });
   } catch (error) {
     const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
