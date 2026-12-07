@@ -152,6 +152,11 @@ export const config = {
         'VENDOR_USER_UPDATE_PASSWORD_URL',
         'https://iot.creekscomposter.com:8888/user/updatePassword'
       ),
+      userUpdateEmailUrl: str(
+        'VENDOR_USER_UPDATE_EMAIL_URL',
+        'https://iot.creekscomposter.com:8888/user/updateEmail'
+      ),
+      userInfoUrl: str('VENDOR_USER_INFO_URL', 'https://iot.creekscomposter.com:8888/user/info'),
       assignedUserUrl: str('VENDOR_ASSIGNED_USER_URL', 'https://iot.creekscomposter.com:8888/emDeviceAssign/assignedUser'),
       allocateEquipmentUrl: str('VENDOR_ALLOCATE_EQUIPMENT_URL', 'https://iot.creekscomposter.com:8888/emDeviceAssign/allocateEquipment'),
       deviceListUrl: str('VENDOR_DEVICE_LIST_URL', 'https://iot.creekscomposter.com:8888/emDevice/queryListData'),

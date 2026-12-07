@@ -10,10 +10,12 @@ const {
   deleteVendorUser,
   encryptVendorUserPassword,
   findVendorUserByName,
+  getVendorUserInfo,
   listAllVendorUsers,
   listVendorUsers,
   resetVendorUserPassword,
   updateVendorUser,
+  updateVendorUserEmail,
 } = await import('../src/providers/vendor-user.js');
 
 test('encrypts the documented vendor user password sample', () => {
@@ -386,4 +388,111 @@ test('loads all vendor user pages without duplicate ids', async () => {
   } finally {
     global.fetch = originalFetch;
   }
+});
+
+test('updates the signed-in user email through the vendor endpoint', async () => {
+  const calls = [];
+  const originalFetch = global.fetch;
+  global.fetch = async (url, options) => {
+    calls.push({ url: String(url), options });
+    return new Response(JSON.stringify({ code: 200, msg: '修改成功', data: null }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+  try {
+    const result = await updateVendorUserEmail({
+      token: 'vendor-token',
+      email: 'self@customer.com',
+    });
+    assert.equal(result.email, 'self@customer.com');
+    assert.equal(result.message, '修改成功');
+  } finally {
+    global.fetch = originalFetch;
+  }
+
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /\/user\/updateEmail$/);
+  assert.equal(calls[0].options.headers.token, 'vendor-token');
+  assert.deepEqual(JSON.parse(calls[0].options.body), { email: 'self@customer.com' });
+});
+
+test('rejects an email longer than the vendor 30 character limit before calling it', async () => {
+  const originalFetch = global.fetch;
+  let called = false;
+  global.fetch = async () => {
+    called = true;
+    return new Response('{}', { status: 200 });
+  };
+  try {
+    await assert.rejects(
+      updateVendorUserEmail({ token: 'vendor-token', email: 'a'.repeat(19) + '@example.com' }),
+      (error) => {
+        assert.equal(error.code, 'VALIDATION_ERROR');
+        return true;
+      }
+    );
+  } finally {
+    global.fetch = originalFetch;
+  }
+  assert.equal(called, false);
+});
+
+test('maps the vendor email rejection code 4012 to a validation error', async () => {
+  const originalFetch = global.fetch;
+  global.fetch = async () => new Response(JSON.stringify({
+    code: 4012,
+    msg: '邮箱格式不正确或超过 30 字符',
+    data: null,
+  }), { status: 200, headers: { 'content-type': 'application/json' } });
+  try {
+    await assert.rejects(
+      updateVendorUserEmail({ token: 'vendor-token', email: 'self@customer.com' }),
+      (error) => {
+        assert.equal(error.code, 'VALIDATION_ERROR');
+        assert.equal(error.status, 422);
+        return true;
+      }
+    );
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('reads the signed-in user info so the account page shows the vendor email', async () => {
+  const calls = [];
+  const originalFetch = global.fetch;
+  global.fetch = async (url, options) => {
+    calls.push({ url: String(url), options });
+    return new Response(JSON.stringify({
+      code: 200,
+      msg: '请求处理成功',
+      data: {
+        id: 15,
+        userName: 'test111',
+        userType: 3,
+        parentId: 5,
+        userState: 1,
+        email: 'self@customer.com',
+      },
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    const info = await getVendorUserInfo({ token: 'vendor-token', userId: 15 });
+    assert.deepEqual(info, {
+      id: 15,
+      userName: 'test111',
+      userType: 3,
+      parentId: 5,
+      userState: 1,
+      email: 'self@customer.com',
+    });
+  } finally {
+    global.fetch = originalFetch;
+  }
+
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /\/user\/info$/);
+  assert.equal(calls[0].options.headers.token, 'vendor-token');
+  assert.deepEqual(JSON.parse(calls[0].options.body), { userId: 15 });
 });

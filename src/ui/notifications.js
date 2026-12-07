@@ -22,13 +22,39 @@ function notificationItemFromAlert(alert, index){
   };
 }
 
+function notificationItemFromOfflineDevice(device, index){
+  const key = String(device.id || device.serial || index);
+  const capturedAt = device.statusCapturedAt || device.lastUpdate || '';
+  return {
+    id:'device-offline-' + key + (capturedAt ? '-' + capturedAt : ''),
+    title:'Device Offline',
+    detail:key
+      + (device.client && device.client !== 'Unassigned' ? ' · ' + device.client : '')
+      + ' · offline alert',
+    time:capturedAt && typeof bsfFormatTime === 'function' ? bsfFormatTime(capturedAt) : '',
+    device:key,
+    read:false
+  };
+}
+
 function syncFromAlerts(){
   const readIds = notificationReadIds();
   const source = Array.isArray(alerts) ? alerts : [];
-  notificationRecords = source.map(notificationItemFromAlert).map(function(item){
-    item.read = readIds.indexOf(item.id) >= 0;
-    return item;
-  });
+  const offlineDevices = typeof devices !== 'undefined' && Array.isArray(devices)
+    ? devices.filter(function(device){
+      // Deactivated machines report offline by design, not as a fault.
+      return device
+        && device.status === 'offline'
+        && device.accountStatus !== 'Inactive'
+        && device.accountStatus !== 'Retired';
+    })
+    : [];
+  notificationRecords = offlineDevices.map(notificationItemFromOfflineDevice)
+    .concat(source.map(notificationItemFromAlert))
+    .map(function(item){
+      item.read = readIds.indexOf(item.id) >= 0;
+      return item;
+    });
   if(devices && devices.length){
     const systemId = 'backend-data-loaded';
     notificationRecords.unshift({

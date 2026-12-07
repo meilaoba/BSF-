@@ -156,13 +156,18 @@ function userDeleteUrl() {
 
 function userPasswordUrl(kind) {
   const isReset = kind === 'reset';
-  const raw = isReset
-    ? config.auth.vendor.userResetPasswordUrl
-    : config.auth.vendor.userUpdatePasswordUrl;
-  const code = isReset
-    ? 'VENDOR_USER_RESET_PASSWORD_CONFIGURATION_ERROR'
-    : 'VENDOR_USER_UPDATE_PASSWORD_CONFIGURATION_ERROR';
-  const label = isReset ? 'Vendor user password reset' : 'Vendor user password update';
+  return vendorEndpointUrl(
+    isReset ? config.auth.vendor.userResetPasswordUrl : config.auth.vendor.userUpdatePasswordUrl,
+    {
+      code: isReset
+        ? 'VENDOR_USER_RESET_PASSWORD_CONFIGURATION_ERROR'
+        : 'VENDOR_USER_UPDATE_PASSWORD_CONFIGURATION_ERROR',
+      label: isReset ? 'Vendor user password reset' : 'Vendor user password update',
+    }
+  );
+}
+
+function vendorEndpointUrl(raw, { code, label }) {
   let url;
   try {
     url = new URL(raw);
@@ -176,6 +181,47 @@ function userPasswordUrl(kind) {
     throw new ProviderError(code, `${label} URL is not allowed`, { status: 503 });
   }
   return url;
+}
+
+function userUpdateEmailUrl() {
+  return vendorEndpointUrl(config.auth.vendor.userUpdateEmailUrl, {
+    code: 'VENDOR_USER_EMAIL_UPDATE_CONFIGURATION_ERROR',
+    label: 'Vendor user-email update',
+  });
+}
+
+function userInfoUrl() {
+  return vendorEndpointUrl(config.auth.vendor.userInfoUrl, {
+    code: 'VENDOR_USER_INFO_CONFIGURATION_ERROR',
+    label: 'Vendor user-info',
+  });
+}
+
+const VENDOR_EMAIL_MAX_LENGTH = 30;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function vendorEmail(value) {
+  const raw = typeof value === 'string' ? value.trim() : '';
+  if (!raw) throw new ValidationError('An email address is required', { field: 'email' });
+  if (raw.length > VENDOR_EMAIL_MAX_LENGTH) {
+    throw new ValidationError(
+      `The email address must be at most ${VENDOR_EMAIL_MAX_LENGTH} characters`,
+      { field: 'email' }
+    );
+  }
+  if (!EMAIL_PATTERN.test(raw)) {
+    throw new ValidationError('The email address is not valid', { field: 'email' });
+  }
+  return raw;
+}
+
+function vendorHttpSessionExpired(error) {
+  const status = Number(error?.details?.httpStatus);
+  return status === 401 || status === 403;
+}
+
+function vendorEmailRejected(code) {
+  return Number(code) === 4012;
 }
 
 function vendorUserResponseError(response, { code, service }) {
@@ -303,6 +349,121 @@ export async function updateVendorUser({
   return {
     id: userId,
     message: cleanText(response.body?.msg, 300),
+  };
+}
+
+export async function updateVendorUserEmail({ token, email } = {}) {
+  const accessToken = cleanText(token, 8192);
+  const address = vendorEmail(email);
+  if (!accessToken) throw new ValidationError('A vendor access token is required');
+
+  let response;
+  try {
+    response = await httpRequest({
+      url: userUpdateEmailUrl().toString(),
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        token: accessToken,
+      },
+      body: { email: address },
+      timeoutMs: userRequestTimeout(),
+      provider: 'Vendor user-email update service',
+    });
+  } catch (error) {
+    if (vendorHttpSessionExpired(error)) {
+      throw new AppError('VENDOR_SESSION_EXPIRED', 'Vendor session has expired. Please sign in again.', {
+        status: 401,
+      });
+    }
+    if (vendorEmailRejected(error?.details?.vendorResponse?.code)) {
+      throw new ValidationError(
+        'The email address is invalid or longer than 30 characters',
+        { field: 'email' }
+      );
+    }
+    throw error;
+  }
+  if ([401, 403, 2002].includes(Number(response.body?.code))) {
+    throw new AppError('VENDOR_SESSION_EXPIRED', 'Vendor session has expired. Please sign in again.', {
+      status: 401,
+    });
+  }
+  if (vendorEmailRejected(response.body?.code)) {
+    throw new ValidationError(
+      'The email address is invalid or longer than 30 characters',
+      { field: 'email' }
+    );
+  }
+  if (Number(response.body?.code) !== 200) {
+    throw new ProviderError(
+      'VENDOR_USER_EMAIL_UPDATE_REJECTED',
+      cleanText(response.body?.msg, 300) || 'Vendor user-email update was rejected',
+      { status: 502, details: { vendorCode: Number(response.body?.code) } }
+    );
+  }
+  return {
+    email: address,
+    message: cleanText(response.body?.msg, 300),
+  };
+}
+
+export async function getVendorUserInfo({ token, userId } = {}) {
+  const accessToken = cleanText(token, 8192);
+  const id = integer(userId, { min: 1 });
+  if (!accessToken) throw new ValidationError('A vendor access token is required');
+  if (!id) throw new ValidationError('A vendor user id is required');
+
+  let response;
+  try {
+    response = await httpRequest({
+      url: userInfoUrl().toString(),
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        token: accessToken,
+      },
+      body: { userId: id },
+      timeoutMs: userRequestTimeout(),
+      provider: 'Vendor user-info service',
+    });
+  } catch (error) {
+    if (vendorHttpSessionExpired(error)) {
+      throw new AppError('VENDOR_SESSION_EXPIRED', 'Vendor session has expired. Please sign in again.', {
+        status: 401,
+      });
+    }
+    throw error;
+  }
+  if ([401, 403, 2002].includes(Number(response.body?.code))) {
+    throw new AppError('VENDOR_SESSION_EXPIRED', 'Vendor session has expired. Please sign in again.', {
+      status: 401,
+    });
+  }
+  if (Number(response.body?.code) !== 200) {
+    throw new ProviderError(
+      'VENDOR_USER_INFO_REJECTED',
+      cleanText(response.body?.msg, 300) || 'Vendor user-info service rejected the request',
+      { status: 502, details: { vendorCode: Number(response.body?.code) } }
+    );
+  }
+  const data = response.body?.data;
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new ProviderError(
+      'VENDOR_USER_INFO_INVALID_RESPONSE',
+      'Vendor user-info service returned an invalid response',
+      { status: 502 }
+    );
+  }
+  return {
+    id: integer(data.id, { min: 1 }),
+    userName: cleanText(data.userName, 200),
+    userType: integer(data.userType),
+    parentId: integer(data.parentId),
+    userState: integer(data.userState),
+    email: cleanText(data.email, 254),
   };
 }
 

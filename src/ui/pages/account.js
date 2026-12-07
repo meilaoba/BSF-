@@ -30,6 +30,39 @@ function accountSaveLocalProfile(profile){
   try { localStorage.setItem(accountStorageKey('profile'), JSON.stringify(profile)); } catch(error) {}
 }
 
+const ACCOUNT_EMAIL_MAX_LENGTH = 30;
+
+function accountEmailValid(email){
+  return email.length > 0
+    && email.length <= ACCOUNT_EMAIL_MAX_LENGTH
+    && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function applyAccountEmail(email){
+  const value = typeof email === 'string' && email ? email : null;
+  const sessionUser = accountSessionUser();
+  sessionUser.email = value;
+  if(window.BSF_SESSION && window.BSF_SESSION.user) window.BSF_SESSION.user.email = value;
+  if(window.BSF_USER_PROFILE) window.BSF_USER_PROFILE.email = value;
+  if(window.BSF_CURRENT_USER) window.BSF_CURRENT_USER.email = value;
+}
+
+function refreshAccountEmail(){
+  if(typeof window === 'undefined' || !window.BSF_API_CONFIG || !window.BSF_API_CONFIG.enabled || typeof window.BSF_API.getAccount !== 'function') return;
+  window.BSF_API.getAccount().then(function(result){
+    const account = result && (result.account || result);
+    const email = account && typeof account.email === 'string' ? account.email : '';
+    if(!email) return;
+    if(String(accountCurrentProfile().email || '').toLowerCase() === email.toLowerCase()) return;
+    applyAccountEmail(email);
+    const input = document.getElementById('account-email');
+    if(input && input.dataset.dirty !== '1') input.value = email;
+    const profile = accountLocalProfile();
+    profile.email = email;
+    accountSaveLocalProfile(profile);
+  }).catch(function(){});
+}
+
 function accountInitials(name, email){
   const source = String(name || email || accountRoleLabel()).replace(/@.*/, '').replace(/[^a-zA-Z0-9]/g, '');
   return source.slice(0,2).toUpperCase() || 'AC';
@@ -198,7 +231,8 @@ function renderAccount(container){
         <label style="display:block;font-size:12px;color:#94a3b8;margin-bottom:6px;">Display Name</label>
         <input id="account-display-name" type="text" value="${bsfEscapeHtml(profile.displayName)}" style="width:100%;box-sizing:border-box;padding:10px 14px;background:#0f172a;border:1px solid #334155;border-radius:8px;color:#e2e8f0;font-size:14px;margin-bottom:14px;" />
         <label style="display:block;font-size:12px;color:#94a3b8;margin-bottom:6px;">Email</label>
-        <input type="text" value="${bsfEscapeHtml(profile.email)}" readonly style="width:100%;box-sizing:border-box;padding:10px 14px;background:#111827;border:1px solid #334155;border-radius:8px;color:#94a3b8;font-size:14px;margin-bottom:14px;" />
+        <input id="account-email" type="email" maxlength="30" value="${bsfEscapeHtml(profile.email)}" oninput="this.dataset.dirty='1'" style="width:100%;box-sizing:border-box;padding:10px 14px;background:#0f172a;border:1px solid #334155;border-radius:8px;color:#e2e8f0;font-size:14px;margin-bottom:6px;" />
+        <p style="margin:0 0 14px;color:#64748b;font-size:11px;">Receives device offline alert emails. Maximum 30 characters.</p>
         <label style="display:block;font-size:12px;color:#94a3b8;margin-bottom:6px;">Role</label>
         <input type="text" value="${roleLabel}" readonly style="width:100%;box-sizing:border-box;padding:10px 14px;background:#111827;border:1px solid #334155;border-radius:8px;color:#94a3b8;font-size:14px;" />
         <button onclick="saveAccountProfile()" style="width:100%;margin-top:18px;padding:11px 18px;background:#10b981;border:none;border-radius:8px;color:#fff;font-weight:600;font-size:13px;cursor:pointer;">Save Profile</button>
@@ -207,6 +241,7 @@ function renderAccount(container){
     </div>
   `;
   applyStoredAccountProfile();
+  refreshAccountEmail();
 }
 
 function handleAccountAvatarSelect(event){
@@ -283,20 +318,28 @@ async function removeAccountAvatar(){
 }
 
 async function saveAccountProfile(){
-  const input = document.getElementById('account-display-name');
-  const displayName = input ? input.value.trim() : '';
+  const nameInput = document.getElementById('account-display-name');
+  const emailInput = document.getElementById('account-email');
+  const displayName = nameInput ? nameInput.value.trim() : '';
+  const email = emailInput ? emailInput.value.trim() : '';
   if(!displayName){ accountToast('Display Name is required', 'error'); return; }
-  const current = accountCurrentProfile();
-  const payload = { displayName:displayName, email:current.email };
+  if(!email){ accountToast('Email is required', 'error'); return; }
+  if(email.length > ACCOUNT_EMAIL_MAX_LENGTH){ accountToast('Email must be at most 30 characters', 'error'); return; }
+  if(!accountEmailValid(email)){ accountToast('Enter a valid email address', 'error'); return; }
+
+  let savedEmail = email;
   if(window.BSF_API_CONFIG && window.BSF_API_CONFIG.enabled){
-    try { await window.BSF_API.updateAccount(payload); }
+    let result;
+    try { result = await window.BSF_API.updateAccount({ displayName:displayName, email:email }); }
     catch(error){ accountToast('Profile update failed: ' + error.message, 'error'); return; }
+    if(result && typeof result.email === 'string' && result.email) savedEmail = result.email;
   }
+  applyAccountEmail(savedEmail);
   const profile = accountLocalProfile();
   profile.displayName = displayName;
-  profile.email = current.email;
+  profile.email = savedEmail;
   accountSaveLocalProfile(profile);
-  applyStoredAccountProfile();
+  renderAccount(document.getElementById('page-content'));
   accountToast((window.BSF_API_CONFIG && window.BSF_API_CONFIG.enabled) ? 'Profile updated' : 'Profile saved');
 }
 

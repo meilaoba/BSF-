@@ -1,6 +1,7 @@
 import { audit, query } from '../db.js';
-import { AppError } from '../lib/errors.js';
+import { AppError, ValidationError } from '../lib/errors.js';
 import { clientIp, readJsonBody, SECURITY_HEADERS, sendOk } from '../lib/http.js';
+import { optionalString } from '../lib/validate.js';
 import { getVendorAccessToken } from '../middleware/session.js';
 import {
   decodeAccountAvatar,
@@ -8,7 +9,11 @@ import {
   MAX_ACCOUNT_AVATAR_BYTES,
   uploadVendorUserImage,
 } from '../providers/vendor-user-image.js';
-import { updateVendorUserIcon } from '../providers/vendor-user.js';
+import {
+  getVendorUserInfo,
+  updateVendorUserEmail,
+  updateVendorUserIcon,
+} from '../providers/vendor-user.js';
 
 const AVATAR_JSON_LIMIT = Math.ceil((MAX_ACCOUNT_AVATAR_BYTES * 4) / 3) + 4096;
 
@@ -55,6 +60,96 @@ async function saveLocalAvatar(localUserId, avatarUrl) {
 }
 
 export function registerAccountRoutes(router) {
+  router.get('/api/v1/account', async (req, res) => {
+    const identity = accountIdentity(req);
+    const token = await getVendorAccessToken(req.auth);
+    const account = await getVendorUserInfo({
+      token,
+      userId: identity.vendorUserId,
+    });
+    sendOk(res, { account });
+  });
+
+  router.put('/api/v1/account', async (req, res) => {
+    const identity = accountIdentity(req);
+    const body = await readJsonBody(req);
+    const displayName = optionalString(body.displayName, 'displayName', { max: 200 });
+    const requestedEmail = optionalString(body.email, 'email', { max: 30 });
+    if (!displayName && !requestedEmail) {
+      throw new ValidationError('Supply a `displayName` or an `email` to update');
+    }
+
+    const { rows } = await query('SELECT email FROM users WHERE id = $1', [identity.localUserId]);
+    if (!rows[0]) throw new AppError('UNAUTHORIZED', 'Authentication required', { status: 401 });
+    const currentEmail = rows[0].email || null;
+    const emailChanged = Boolean(requestedEmail)
+      && String(requestedEmail).toLowerCase() !== String(currentEmail || '').toLowerCase();
+
+    let savedEmail = currentEmail;
+    if (emailChanged) {
+      const duplicate = await query(
+        `SELECT id
+           FROM users
+          WHERE lower(email) = lower($1)
+            AND id <> $2
+          LIMIT 1`,
+        [requestedEmail, identity.localUserId]
+      );
+      if (duplicate.rows[0]) {
+        throw new AppError(
+          'EMAIL_IN_USE',
+          'This email address is already used by another account',
+          { status: 409 }
+        );
+      }
+      const token = await getVendorAccessToken(req.auth);
+      const result = await updateVendorUserEmail({
+        token,
+        email: requestedEmail,
+      });
+      await query(
+        `UPDATE users
+            SET email = $1,
+                updated_at = now()
+          WHERE id = $2`,
+        [result.email, identity.localUserId]
+      );
+      savedEmail = result.email;
+    }
+
+    if (displayName) {
+      await query(
+        `UPDATE users
+            SET full_name = $1,
+                updated_at = now()
+          WHERE id = $2`,
+        [displayName, identity.localUserId]
+      );
+    }
+
+    await audit({
+      action: 'account.profile.update',
+      actorType: 'user',
+      actorId: identity.localUserId,
+      actorLabel: identity.actorLabel,
+      entityType: 'user',
+      entityId: identity.localUserId,
+      before: {
+        email: currentEmail,
+        fullName: req.auth.user?.fullName || null,
+      },
+      after: {
+        email: savedEmail,
+        fullName: displayName || req.auth.user?.fullName || null,
+      },
+      ip: clientIp(req),
+    });
+    sendOk(res, {
+      displayName: displayName || req.auth.user?.fullName || null,
+      email: savedEmail,
+    });
+  });
+
   router.get('/api/v1/account/avatar/image', async (req, res) => {
     const avatarUrl = req.auth?.user?.avatarUrl || null;
     if (!avatarUrl) {

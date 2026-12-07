@@ -145,7 +145,7 @@ test('account avatar uses the signed-in session image and backend upload routes'
 
 test('avatar frontend scripts use a cache-busting version', () => {
   assert.match(indexHtml, /\/src\/ui\/api-client\.js\?v=20261207-avatar-compress-2/);
-  assert.match(indexHtml, /\/src\/ui\/pages\/account\.js\?v=20261207-avatar-compress-2/);
+  assert.match(indexHtml, /\/src\/ui\/pages\/account\.js\?v=20261207-account-email/);
 });
 
 test('account avatar is resized and encoded before upload', async () => {
