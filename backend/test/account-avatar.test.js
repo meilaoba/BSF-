@@ -97,6 +97,38 @@ test('avatar upload uses the vendor images field and encrypted-session token', a
   }
 });
 
+test('avatar upload succeeds when the returned image URL cannot be checked', async () => {
+  const server = http.createServer(async (req, res) => {
+    if (req.method === 'HEAD') {
+      res.writeHead(500, { 'Content-Type': 'text/plain' });
+      res.end();
+      return;
+    }
+    for await (const chunk of req) { /* drain upload body */ }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ code: 200, data: '/user/uploaded_images/test-avatar.png' }));
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const address = server.address();
+    const avatarUrl = await uploadVendorUserImage({
+      token: 'vendor-test-token',
+      image: decodeAccountAvatar({
+        mimeType: 'image/png',
+        dataBase64: ONE_PIXEL_PNG,
+      }),
+      uploadUrl: `http://127.0.0.1:${address.port}/user/uploadUserImage`,
+      timeoutMs: 2000,
+    });
+    assert.equal(
+      avatarUrl,
+      `http://127.0.0.1:${address.port}/user/uploaded_images/test-avatar.png`
+    );
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 test('account avatar routes update both vendor and local profile state', () => {
   assert.match(server, /registerAccountRoutes\(router\)/);
   assert.match(accountRoute, /router\.post\('\/api\/v1\/account\/avatar'/);

@@ -107,6 +107,7 @@ test('account avatar uses the signed-in session image and backend upload routes'
   assert.match(apiClient, /uploadAccountAvatar:function/);
   assert.match(apiClient, /deleteAccountAvatar:function/);
   assert.match(backendApi, /uploadAccountAvatar\(data\)/);
+  assert.match(backendApi, /uploadAccountAvatar\(data\) \{ return http\.post\('\/account\/avatar', data, \{ timeoutMs: 120000 \}\); \}/);
   assert.match(backendApi, /deleteAccountAvatar\(\)/);
   assert.match(account, /10 \* 1024 \* 1024/);
   assert.match(account, /maximum 10 MB/);

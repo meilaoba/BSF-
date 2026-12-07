@@ -33,8 +33,12 @@ export function createHttpClient(options = {}) {
   const csrfCookieName = options.csrfCookieName || 'bsf_csrf';
 
   async function request(path, requestOptions = {}) {
+    const requestedTimeoutMs = Number(requestOptions.timeoutMs);
+    const requestTimeoutMs = Number.isFinite(requestedTimeoutMs) && requestedTimeoutMs > 0
+      ? Math.max(1000, requestedTimeoutMs)
+      : timeoutMs;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
     const method = requestOptions.method || 'GET';
     const token = getToken();
     const csrfToken = method === 'GET' || method === 'HEAD' ? '' : readCookie(csrfCookieName);
@@ -101,7 +105,7 @@ export function createHttpClient(options = {}) {
     request,
     download,
     get(path, params) { return request(path, { params }); },
-    post(path, data) { return request(path, { method: 'POST', data }); },
+    post(path, data, options) { return request(path, Object.assign({ method: 'POST', data }, options)); },
     put(path, data) { return request(path, { method: 'PUT', data }); },
     delete(path, data) { return request(path, { method: 'DELETE', data }); }
   };

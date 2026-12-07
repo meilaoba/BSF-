@@ -14,6 +14,13 @@ const server = http.createServer(async (req, res) => {
     body: chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : null
   };
 
+  if (req.url === '/slow') {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, data: { slow: true } }));
+    return;
+  }
+
   res.writeHead(req.url === '/login' ? 200 : 401, { 'Content-Type': 'application/json' });
   if (req.url === '/login') {
     res.end(JSON.stringify({ ok: true, data: { user: { userName: 'admin', role: 'master_admin' } } }));
@@ -43,4 +50,14 @@ test('backend error envelope is returned as a readable API error', async () => {
     (err) => err.message === 'Invalid username or password' && err.code === 'INVALID_CREDENTIALS'
   );
   assert.equal(received.headers['x-csrf-token'], undefined);
+});
+
+test('per-request timeout overrides the client default', async () => {
+  const shortClient = createHttpClient({ baseUrl: `http://127.0.0.1:${port}`, timeoutMs: 50 });
+  await assert.rejects(
+    () => shortClient.get('/slow'),
+    (err) => err.code === 'TIMEOUT'
+  );
+  const data = await shortClient.post('/slow', {}, { timeoutMs: 2000 });
+  assert.equal(data.slow, true);
 });

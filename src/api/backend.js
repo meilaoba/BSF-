@@ -15,7 +15,7 @@ export function createBackendApi(options = {}) {
     refreshSession() { return http.post('/auth/refresh', {}); },
     getProfile() { return http.get('/auth/profile'); },
     changePassword(data) { return http.post('/auth/change-password', data); },
-    uploadAccountAvatar(data) { return http.post('/account/avatar', data); },
+    uploadAccountAvatar(data) { return http.post('/account/avatar', data, { timeoutMs: 120000 }); },
     deleteAccountAvatar() { return http.delete('/account/avatar'); },
 
     getClients(params) { return http.get('/clients', params); },
