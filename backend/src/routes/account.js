@@ -1,9 +1,10 @@
 import { audit, query } from '../db.js';
 import { AppError } from '../lib/errors.js';
-import { clientIp, readJsonBody, sendOk } from '../lib/http.js';
+import { clientIp, readJsonBody, SECURITY_HEADERS, sendOk } from '../lib/http.js';
 import { getVendorAccessToken } from '../middleware/session.js';
 import {
   decodeAccountAvatar,
+  loadVendorAvatarImage,
   MAX_ACCOUNT_AVATAR_BYTES,
   uploadVendorUserImage,
 } from '../providers/vendor-user-image.js';
@@ -54,6 +55,31 @@ async function saveLocalAvatar(localUserId, avatarUrl) {
 }
 
 export function registerAccountRoutes(router) {
+  router.get('/api/v1/account/avatar/image', async (req, res) => {
+    const avatarUrl = req.auth?.user?.avatarUrl || null;
+    if (!avatarUrl) {
+      res.writeHead(404, { ...SECURITY_HEADERS });
+      res.end();
+      return;
+    }
+    try {
+      const token = await getVendorAccessToken(req.auth);
+      const image = await loadVendorAvatarImage({ url: avatarUrl, token });
+      res.writeHead(200, {
+        ...SECURITY_HEADERS,
+        'Content-Type': image.contentType,
+        'Content-Length': String(image.bytes.length),
+        'Cache-Control': 'private, max-age=300',
+        'Cross-Origin-Resource-Policy': 'same-origin',
+      });
+      res.end(image.bytes);
+    } catch (error) {
+      console.warn('[account-avatar] image proxy failed:', error?.code || error?.message);
+      res.writeHead(502, { ...SECURITY_HEADERS });
+      res.end();
+    }
+  });
+
   router.post('/api/v1/account/avatar', async (req, res) => {
     const identity = accountIdentity(req);
     const body = await readJsonBody(req, { maxBytes: AVATAR_JSON_LIMIT });

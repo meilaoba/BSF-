@@ -110,6 +110,56 @@ export function resolveVendorAvatarUrl(value, uploadUrl) {
   }
 }
 
+const MAX_AVATAR_DISPLAY_BYTES = 5 * 1024 * 1024;
+
+export async function loadVendorAvatarImage({ url, token, timeoutMs = 10000 } = {}) {
+  let endpoint;
+  try {
+    endpoint = new URL(String(url || ''));
+  } catch {
+    throw new ProviderError('VENDOR_AVATAR_IMAGE_INVALID', 'Avatar image URL is invalid', { status: 404 });
+  }
+  if (!['http:', 'https:'].includes(endpoint.protocol) || endpoint.username || endpoint.password) {
+    throw new ProviderError('VENDOR_AVATAR_IMAGE_INVALID', 'Avatar image URL is not allowed', { status: 404 });
+  }
+
+  const headers = { Accept: 'image/*' };
+  const vendorOrigin = new URL(config.auth.vendor.userImageUploadUrl).origin;
+  if (token && endpoint.origin === vendorOrigin) headers.token = token;
+
+  let response;
+  try {
+    response = await fetch(endpoint, {
+      redirect: 'error',
+      headers,
+      signal: AbortSignal.timeout(Math.max(1000, Math.min(Number(timeoutMs) || 10000, 30000))),
+    });
+  } catch {
+    throw new ProviderError(
+      'VENDOR_AVATAR_IMAGE_UNAVAILABLE',
+      'Avatar image could not be loaded',
+      { status: 502 }
+    );
+  }
+  const contentType = String(response.headers.get('content-type') || '').toLowerCase();
+  if (!response.ok || !contentType.startsWith('image/')) {
+    throw new ProviderError(
+      'VENDOR_AVATAR_IMAGE_UNAVAILABLE',
+      'Avatar image could not be loaded',
+      { status: 502 }
+    );
+  }
+  const declaredLength = Number(response.headers.get('content-length'));
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_AVATAR_DISPLAY_BYTES) {
+    throw new ProviderError('VENDOR_AVATAR_IMAGE_TOO_LARGE', 'Avatar image is too large', { status: 502 });
+  }
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (bytes.length > MAX_AVATAR_DISPLAY_BYTES) {
+    throw new ProviderError('VENDOR_AVATAR_IMAGE_TOO_LARGE', 'Avatar image is too large', { status: 502 });
+  }
+  return { bytes, contentType };
+}
+
 export function normalizeVendorAvatarUrl(value, uploadUrl) {
   const raw = typeof value === 'string' ? value.trim() : '';
   if (!raw) {

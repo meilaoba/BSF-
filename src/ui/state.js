@@ -59,6 +59,17 @@ function bsfSafeImageUrl(value){
   return '';
 }
 
+function bsfAvatarImageUrl(value){
+  const safe = bsfSafeImageUrl(value);
+  if(!safe) return '';
+  if(/^data:image\//i.test(safe)) return safe;
+  let hash = 0;
+  for(let index = 0; index < safe.length; index += 1){
+    hash = (hash * 31 + safe.charCodeAt(index)) | 0;
+  }
+  return '/api/v1/account/avatar/image?v=' + (hash >>> 0).toString(36);
+}
+
 function isClientScopedRole(){
   return currentRole === 'user';
 }

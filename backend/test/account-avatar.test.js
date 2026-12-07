@@ -9,6 +9,7 @@ process.env.DATABASE_URL ||= 'postgresql://test:test@127.0.0.1:5432/test';
 
 const {
   decodeAccountAvatar,
+  loadVendorAvatarImage,
   MAX_ACCOUNT_AVATAR_BYTES,
   normalizeVendorAvatarUrl,
   resolveVendorAvatarUrl,
@@ -76,6 +77,38 @@ test('vendor login avatar paths resolve to absolute URLs and empty values stay e
   assert.equal(resolveVendorAvatarUrl('null'), null);
   assert.equal(resolveVendorAvatarUrl(''), null);
   assert.equal(resolveVendorAvatarUrl('javascript:alert(1)'), null);
+});
+
+test('avatar image proxy returns vendor images and rejects non-image responses', async () => {
+  const png = Buffer.from(ONE_PIXEL_PNG, 'base64');
+  const server = http.createServer((req, res) => {
+    if (req.url === '/avatar.png') {
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': String(png.length) });
+      res.end(png);
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html' });
+    res.end('<html></html>');
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const address = server.address();
+    const image = await loadVendorAvatarImage({
+      url: `http://127.0.0.1:${address.port}/avatar.png`,
+      timeoutMs: 2000,
+    });
+    assert.equal(image.contentType, 'image/png');
+    assert.deepEqual(image.bytes, png);
+    await assert.rejects(
+      () => loadVendorAvatarImage({
+        url: `http://127.0.0.1:${address.port}/page.html`,
+        timeoutMs: 2000,
+      }),
+      (error) => error.code === 'VENDOR_AVATAR_IMAGE_UNAVAILABLE'
+    );
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
 });
 
 test('avatar upload uses the vendor images field and encrypted-session token', async () => {
@@ -152,6 +185,7 @@ test('avatar upload succeeds when the returned image URL cannot be checked', asy
 
 test('account avatar routes update both vendor and local profile state', () => {
   assert.match(server, /registerAccountRoutes\(router\)/);
+  assert.match(accountRoute, /router\.get\('\/api\/v1\/account\/avatar\/image'/);
   assert.match(accountRoute, /router\.post\('\/api\/v1\/account\/avatar'/);
   assert.match(accountRoute, /router\.delete\('\/api\/v1\/account\/avatar'/);
   assert.match(accountRoute, /uploadVendorUserImage\(\{ token, image \}\)/);

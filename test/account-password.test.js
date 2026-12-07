@@ -11,6 +11,22 @@ const users = fs.readFileSync(path.join(root, 'src/ui/pages/users.js'), 'utf8');
 const apiClient = fs.readFileSync(path.join(root, 'src/ui/api-client.js'), 'utf8');
 const backendApi = fs.readFileSync(path.join(root, 'src/api/backend.js'), 'utf8');
 const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const stateSource = fs.readFileSync(path.join(root, 'src/ui/state.js'), 'utf8');
+
+test('avatar images are served through the same-origin proxy', () => {
+  const sandbox = { window:{ location:{ origin:'https://app.example.test' } }, URL };
+  vm.createContext(sandbox);
+  vm.runInContext(stateSource, sandbox, { filename:'state.js' });
+  assert.match(
+    vm.runInContext("bsfAvatarImageUrl('https://vendor.example.test/user/uploaded_images/a.png')", sandbox),
+    /^\/api\/v1\/account\/avatar\/image\?v=/
+  );
+  assert.equal(vm.runInContext("bsfAvatarImageUrl('')", sandbox), '');
+  assert.equal(
+    vm.runInContext("bsfAvatarImageUrl('data:image/png;base64,AAAA')", sandbox),
+    'data:image/png;base64,AAAA'
+  );
+});
 
 test('account password form is visible and uses the backend wiring', () => {
   assert.match(account, /const ACCOUNT_PASSWORD_CHANGE_ENABLED = true;/);
@@ -26,6 +42,7 @@ test('account password form is visible and uses the backend wiring', () => {
     document:{ getElementById(){ return null; } },
     bsfEscapeHtml(value){ return String(value ?? ''); },
     bsfSafeImageUrl(value){ return String(value || ''); },
+    bsfAvatarImageUrl(value){ return String(value || ''); },
     setTimeout(){ return 0; },
   };
   vm.createContext(sandbox);
@@ -68,6 +85,7 @@ test('account profile uses the signed-in email instead of the vendor username', 
     document:{ getElementById(){ return null; } },
     bsfEscapeHtml(value){ return String(value ?? ''); },
     bsfSafeImageUrl(value){ return String(value || ''); },
+    bsfAvatarImageUrl(value){ return String(value || ''); },
     setTimeout(){ return 0; }
   };
   vm.createContext(sandbox);
@@ -96,6 +114,7 @@ test('account avatar uses the signed-in session image and backend upload routes'
     document:{ getElementById(){ return null; } },
     bsfEscapeHtml(value){ return String(value ?? ''); },
     bsfSafeImageUrl(value){ return String(value || ''); },
+    bsfAvatarImageUrl(value){ return String(value || ''); },
     setTimeout(){ return 0; }
   };
   vm.createContext(sandbox);
@@ -114,6 +133,7 @@ test('account avatar uses the signed-in session image and backend upload routes'
   assert.match(apiClient, /uploadAccountAvatar:function\(data\)\{ return post\('\/account\/avatar', data, \{ timeoutMs:120000 \}\); \}/);
   assert.match(account, /data-avatar-initials="/);
   assert.match(account, /onerror="accountAvatarImageFailed\(this\)"/);
+  assert.match(account, /bsfAvatarImageUrl\(profile\.avatar\)/);
 });
 
 test('avatar frontend scripts use a cache-busting version', () => {
@@ -165,6 +185,7 @@ test('account avatar is resized and encoded before upload', async () => {
     },
     bsfEscapeHtml(value){ return String(value ?? ''); },
     bsfSafeImageUrl(value){ return String(value || ''); },
+    bsfAvatarImageUrl(value){ return String(value || ''); },
     setTimeout(){ return 0; }
   };
   vm.createContext(sandbox);
