@@ -121,6 +121,13 @@ test('account avatar uses the signed-in session image and backend upload routes'
   vm.runInContext(account, sandbox, { filename:'account.js' });
   const profile = vm.runInContext('accountCurrentProfile()', sandbox);
   assert.equal(profile.avatar, 'https://vendor.example.test/user/uploaded_images/session.png');
+  const markup = vm.runInContext(
+    "accountAvatarMarkup({ displayName:'TTT', email:'ttt@example.test', avatar:'https://vendor.example.test/a.png' }, 72, '')",
+    sandbox
+  );
+  assert.match(markup, /<span>TT<\/span>/);
+  assert.match(markup, /position:absolute/);
+  assert.match(markup, /onerror="accountAvatarImageFailed\(this\)"/);
   assert.match(account, /uploadAccountAvatar/);
   assert.match(account, /deleteAccountAvatar/);
   assert.match(apiClient, /uploadAccountAvatar:function/);
