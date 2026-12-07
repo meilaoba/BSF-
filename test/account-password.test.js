@@ -10,6 +10,7 @@ const account = fs.readFileSync(path.join(root, 'src/ui/pages/account.js'), 'utf
 const users = fs.readFileSync(path.join(root, 'src/ui/pages/users.js'), 'utf8');
 const apiClient = fs.readFileSync(path.join(root, 'src/ui/api-client.js'), 'utf8');
 const backendApi = fs.readFileSync(path.join(root, 'src/api/backend.js'), 'utf8');
+const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 
 test('account password form is visible and uses the backend wiring', () => {
   assert.match(account, /const ACCOUNT_PASSWORD_CHANGE_ENABLED = true;/);
@@ -110,6 +111,11 @@ test('account avatar uses the signed-in session image and backend upload routes'
   assert.match(account, /10 \* 1024 \* 1024/);
   assert.match(account, /maximum 10 MB/);
   assert.match(apiClient, /uploadAccountAvatar:function\(data\)\{ return post\('\/account\/avatar', data, \{ timeoutMs:120000 \}\); \}/);
+});
+
+test('avatar frontend scripts use a cache-busting version', () => {
+  assert.match(indexHtml, /\/src\/ui\/api-client\.js\?v=20261207-avatar-compress-1/);
+  assert.match(indexHtml, /\/src\/ui\/pages\/account\.js\?v=20261207-avatar-compress-1/);
 });
 
 test('account avatar is resized and encoded before upload', async () => {
