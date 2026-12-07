@@ -111,3 +111,58 @@ test('account avatar uses the signed-in session image and backend upload routes'
   assert.match(account, /maximum 10 MB/);
   assert.match(apiClient, /uploadAccountAvatar:function\(data\)\{ return post\('\/account\/avatar', data, \{ timeoutMs:120000 \}\); \}/);
 });
+
+test('account avatar is resized and encoded before upload', async () => {
+  const drawn = {};
+  const sandbox = {
+    currentRole:'user',
+    currentUsername:'TTT',
+    currentClient:'',
+    userRecords:[],
+    window:{},
+    localStorage:{ getItem(){ return null; }, setItem(){} },
+    document:{
+      getElementById(){ return null; },
+      createElement(tag){
+        assert.equal(tag, 'canvas');
+        return {
+          width:0,
+          height:0,
+          getContext(){
+            return {
+              imageSmoothingEnabled:false,
+              imageSmoothingQuality:'low',
+              drawImage(image, x, y, width, height){ drawn.width = width; drawn.height = height; }
+            };
+          },
+          toDataURL(type, quality){
+            assert.equal(type, 'image/webp');
+            assert.equal(quality, 0.85);
+            return 'data:image/webp;base64,AAAA';
+          }
+        };
+      }
+    },
+    FileReader:class {
+      readAsDataURL(){
+        this.result = 'data:image/png;base64,AAAA';
+        this.onload();
+      }
+    },
+    createImageBitmap:async function(){
+      return { width:2048, height:1024, close(){} };
+    },
+    bsfEscapeHtml(value){ return String(value ?? ''); },
+    bsfSafeImageUrl(value){ return String(value || ''); },
+    setTimeout(){ return 0; }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(account, sandbox, { filename:'account.js' });
+  const optimized = await vm.runInContext(
+    'accountOptimizeAvatar({ type:"image/png" })',
+    sandbox
+  );
+  assert.deepEqual(drawn, { width:1024, height:512 });
+  assert.equal(optimized.mimeType, 'image/webp');
+  assert.equal(optimized.dataBase64, 'AAAA');
+});

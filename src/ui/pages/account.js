@@ -89,6 +89,67 @@ function accountToast(message, type){
 }
 
 const ACCOUNT_PASSWORD_CHANGE_ENABLED = true;
+const ACCOUNT_AVATAR_MAX_INPUT_BYTES = 10 * 1024 * 1024;
+const ACCOUNT_AVATAR_MAX_DIMENSION = 1024;
+const ACCOUNT_AVATAR_QUALITY = 0.85;
+
+function accountReadFileDataUrl(file){
+  return new Promise(function(resolve, reject){
+    const reader = new FileReader();
+    reader.onload = function(){ resolve(String(reader.result || '')); };
+    reader.onerror = function(){ reject(new Error('This image could not be read')); };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function accountDecodeAvatar(file, dataUrl){
+  if(typeof createImageBitmap === 'function'){
+    try {
+      return await createImageBitmap(file, { imageOrientation:'from-image' });
+    } catch(error) {}
+  }
+  return new Promise(function(resolve, reject){
+    const image = new Image();
+    image.onload = function(){ resolve(image); };
+    image.onerror = function(){ reject(new Error('This image could not be decoded')); };
+    image.src = dataUrl;
+  });
+}
+
+async function accountOptimizeAvatar(file){
+  const dataUrl = await accountReadFileDataUrl(file);
+  const image = await accountDecodeAvatar(file, dataUrl);
+  const sourceWidth = Number(image.naturalWidth || image.width);
+  const sourceHeight = Number(image.naturalHeight || image.height);
+  if(!sourceWidth || !sourceHeight) throw new Error('This image has invalid dimensions');
+
+  const scale = Math.min(1, ACCOUNT_AVATAR_MAX_DIMENSION / Math.max(sourceWidth, sourceHeight));
+  const width = Math.max(1, Math.round(sourceWidth * scale));
+  const height = Math.max(1, Math.round(sourceHeight * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  if(!context) throw new Error('Image processing is unavailable');
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(image, 0, 0, width, height);
+  if(typeof image.close === 'function') image.close();
+
+  let optimized = canvas.toDataURL('image/webp', ACCOUNT_AVATAR_QUALITY);
+  if(!/^data:image\/webp;base64,/i.test(optimized)){
+    optimized = canvas.toDataURL('image/png');
+  }
+  const comma = optimized.indexOf(',');
+  const match = /^data:([^;]+);base64,/i.exec(optimized);
+  if(comma < 0 || !match){
+    throw new Error('This image could not be optimized');
+  }
+  return {
+    mimeType:match[1].toLowerCase(),
+    dataBase64:optimized.slice(comma + 1)
+  };
+}
 
 function renderAccount(container){
   const roleLabel = accountRoleLabel();
@@ -138,27 +199,31 @@ function renderAccount(container){
 function handleAccountAvatarSelect(event){
   const file = event && event.target && event.target.files ? event.target.files[0] : null;
   if(!file) return;
-  if(file.size > 10 * 1024 * 1024){ accountToast('Image must be 10 MB or smaller', 'error'); event.target.value = ''; return; }
+  if(file.size > ACCOUNT_AVATAR_MAX_INPUT_BYTES){ accountToast('Image must be 10 MB or smaller', 'error'); event.target.value = ''; return; }
   if(!['image/png','image/jpeg','image/webp','image/gif'].includes(String(file.type || '').toLowerCase())){
     accountToast('Use a PNG, JPG, WebP or GIF image', 'error');
     event.target.value = '';
     return;
   }
-  const reader = new FileReader();
-  reader.onload = async function(){
-    if(!window.BSF_API_CONFIG || !window.BSF_API_CONFIG.enabled || typeof window.BSF_API.uploadAccountAvatar !== 'function'){
-      accountToast('Avatar upload is temporarily unavailable', 'error');
+  if(!window.BSF_API_CONFIG || !window.BSF_API_CONFIG.enabled || typeof window.BSF_API.uploadAccountAvatar !== 'function'){
+    accountToast('Avatar upload is temporarily unavailable', 'error');
+    return;
+  }
+  (async function(){
+    let optimized;
+    try {
+      optimized = await accountOptimizeAvatar(file);
+    } catch(error) {
+      accountToast('Avatar processing failed: ' + error.message, 'error');
       return;
     }
-    const dataUrl = String(reader.result || '');
-    const marker = dataUrl.indexOf(',');
-    if(marker < 0){ accountToast('This image could not be read', 'error'); return; }
+
     let result;
     try {
       result = await window.BSF_API.uploadAccountAvatar({
         fileName:file.name,
-        mimeType:file.type,
-        dataBase64:dataUrl.slice(marker + 1)
+        mimeType:optimized.mimeType,
+        dataBase64:optimized.dataBase64
       });
     } catch(error) {
       accountToast('Avatar update failed: ' + error.message, 'error');
@@ -167,8 +232,9 @@ function handleAccountAvatarSelect(event){
     applyAccountAvatar(result && result.avatarUrl);
     renderAccount(document.getElementById('page-content'));
     accountToast('Avatar updated');
-  };
-  reader.readAsDataURL(file);
+  })().catch(function(error){
+    accountToast('Avatar update failed: ' + error.message, 'error');
+  });
 }
 
 function applyAccountAvatar(avatarUrl){

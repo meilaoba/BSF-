@@ -15,7 +15,9 @@ multipart field named `images`, then writes the returned URL to the user's
 
 1. The vendor user profile remains the authoritative source for the avatar URL.
 2. The browser sends a validated PNG, JPEG, WebP or GIF to the BSF backend as a
-   Base64 JSON payload with a maximum decoded size of 10 MB.
+   Base64 JSON payload with a maximum decoded size of 10 MB. Before upload, the
+   browser resizes the image to a maximum dimension of 1024 pixels and prefers
+   WebP at quality 0.85 to keep avatar transfers small.
 3. The BSF backend verifies the declared MIME type against the file signature,
    uploads the image to the vendor service, and updates the vendor user's
    `userIcon`.
