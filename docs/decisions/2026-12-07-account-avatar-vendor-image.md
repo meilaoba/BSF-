@@ -26,6 +26,10 @@ multipart field named `images`, then writes the returned URL to the user's
 5. Removing an avatar clears the vendor `userIcon` and removes the local mirror.
 6. The browser never receives the vendor token and never calls the vendor
    directly.
+7. Vendor child users cannot update their own `userIcon`; they receive vendor
+   code `2001`. For those users, the backend performs the upload and update with
+   the encrypted collector credential belonging to the child user's vendor
+   parent. The browser still never receives the parent token.
 
 ## Rejected alternatives
 

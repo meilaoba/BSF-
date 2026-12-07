@@ -97,6 +97,9 @@ test('account avatar routes update both vendor and local profile state', () => {
   assert.match(accountRoute, /router\.delete\('\/api\/v1\/account\/avatar'/);
   assert.match(accountRoute, /uploadVendorUserImage\(\{ token, image \}\)/);
   assert.match(accountRoute, /updateVendorUser\(/);
+  assert.match(accountRoute, /loadCollectorCredentials\(\{\s+vendorUserId: identity\.vendorParentId/s);
+  assert.match(accountRoute, /refreshCollectorCredentials\(/);
+  assert.match(accountRoute, /VENDOR_PARENT_SESSION_UNAVAILABLE/);
   assert.match(accountRoute, /'\{vendor,userIcon\}'/);
   assert.match(accountRoute, /action: 'account\.avatar\.update'/);
   assert.match(accountRoute, /action: 'account\.avatar\.remove'/);
