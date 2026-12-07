@@ -81,7 +81,9 @@ test('vendor login avatar paths resolve to absolute URLs and empty values stay e
 
 test('avatar image proxy returns vendor images and rejects non-image responses', async () => {
   const png = Buffer.from(ONE_PIXEL_PNG, 'base64');
+  let acceptHeader = '';
   const server = http.createServer((req, res) => {
+    acceptHeader = String(req.headers.accept || '');
     if (req.url === '/avatar.png') {
       res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': String(png.length) });
       res.end(png);
@@ -99,6 +101,8 @@ test('avatar image proxy returns vendor images and rejects non-image responses',
     });
     assert.equal(image.contentType, 'image/png');
     assert.deepEqual(image.bytes, png);
+    // The vendor image host rejects an Accept header without a wildcard.
+    assert.match(acceptHeader, /\*\/\*/);
     await assert.rejects(
       () => loadVendorAvatarImage({
         url: `http://127.0.0.1:${address.port}/page.html`,

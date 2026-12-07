@@ -123,7 +123,7 @@ export async function loadVendorAvatarImage({ url, token, timeoutMs = 10000 } = 
     throw new ProviderError('VENDOR_AVATAR_IMAGE_INVALID', 'Avatar image URL is not allowed', { status: 404 });
   }
 
-  const headers = { Accept: 'image/*' };
+  const headers = { Accept: 'image/*,*/*;q=0.8' };
   const vendorOrigin = new URL(config.auth.vendor.userImageUploadUrl).origin;
   if (token && endpoint.origin === vendorOrigin) headers.token = token;
 
@@ -200,7 +200,7 @@ async function warnIfAvatarUrlUnreadable(avatarUrl) {
     response = await fetch(avatarUrl, {
       method: 'HEAD',
       redirect: 'error',
-      headers: { Accept: 'image/*' },
+      headers: { Accept: 'image/*,*/*;q=0.8' },
       signal: AbortSignal.timeout(AVATAR_READABILITY_TIMEOUT_MS),
     });
   } catch (error) {
