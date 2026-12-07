@@ -112,6 +112,8 @@ test('account avatar uses the signed-in session image and backend upload routes'
   assert.match(account, /10 \* 1024 \* 1024/);
   assert.match(account, /maximum 10 MB/);
   assert.match(apiClient, /uploadAccountAvatar:function\(data\)\{ return post\('\/account\/avatar', data, \{ timeoutMs:120000 \}\); \}/);
+  assert.match(account, /data-avatar-initials="/);
+  assert.match(account, /onerror="accountAvatarImageFailed\(this\)"/);
 });
 
 test('avatar frontend scripts use a cache-busting version', () => {

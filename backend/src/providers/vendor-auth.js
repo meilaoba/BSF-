@@ -1,6 +1,7 @@
 import { config } from '../config.js';
 import { AppError, ProviderError } from '../lib/errors.js';
 import { md5Upper } from '../lib/crypto.js';
+import { resolveVendorAvatarUrl } from './vendor-user-image.js';
 
 const MAX_RESPONSE_BYTES = 64 * 1024;
 
@@ -173,7 +174,7 @@ export async function loginWithVendor(userName, password) {
       userState: Number.isFinite(Number(data.userState)) ? Number(data.userState) : null,
       parentId: cleanText(data.parentId, 120),
       parentName: cleanText(data.parentName, 200),
-      userIcon: cleanText(data.userIcon, 1000),
+      userIcon: resolveVendorAvatarUrl(cleanText(data.userIcon, 1000)),
       createTime: Number.isFinite(Number(data.createTime)) ? Number(data.createTime) : null,
     },
     token,

@@ -62,8 +62,17 @@ function accountCurrentProfile(){
 function accountAvatarMarkup(profile, size, id){
   const style = 'width:' + size + 'px;height:' + size + 'px;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;background:linear-gradient(135deg,#3b82f6,#2563eb);font-weight:700;font-size:' + Math.round(size * 0.34) + 'px;color:#fff;';
   const avatar = bsfSafeImageUrl(profile.avatar);
-  if(avatar) return '<div id="' + bsfEscapeHtml(id || '') + '" style="' + style + '"><img src="' + bsfEscapeHtml(avatar) + '" alt="Avatar" style="width:100%;height:100%;object-fit:cover;" /></div>';
-  return '<div id="' + bsfEscapeHtml(id || '') + '" style="' + style + '">' + accountInitials(profile.displayName, profile.email) + '</div>';
+  const initials = bsfEscapeHtml(accountInitials(profile.displayName, profile.email));
+  if(avatar) return '<div id="' + bsfEscapeHtml(id || '') + '" style="' + style + '" data-avatar-initials="' + initials + '"><img src="' + bsfEscapeHtml(avatar) + '" alt="" onerror="accountAvatarImageFailed(this)" style="width:100%;height:100%;object-fit:cover;" /></div>';
+  return '<div id="' + bsfEscapeHtml(id || '') + '" style="' + style + '">' + initials + '</div>';
+}
+
+function accountAvatarImageFailed(img){
+  const parent = img && img.parentNode;
+  if(!parent) return;
+  const initials = parent.getAttribute('data-avatar-initials') || '';
+  if(img) img.remove();
+  parent.textContent = initials;
 }
 
 function applyStoredAccountProfile(){
@@ -73,9 +82,11 @@ function applyStoredAccountProfile(){
   if(headerName) headerName.textContent = profile.displayName;
   if(headerAvatar){
     const avatar = bsfSafeImageUrl(profile.avatar);
+    const initials = accountInitials(profile.displayName, profile.email);
+    headerAvatar.setAttribute('data-avatar-initials', initials);
     headerAvatar.innerHTML = avatar
-      ? '<img src="' + bsfEscapeHtml(avatar) + '" alt="Avatar" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />'
-      : accountInitials(profile.displayName, profile.email);
+      ? '<img src="' + bsfEscapeHtml(avatar) + '" alt="" onerror="accountAvatarImageFailed(this)" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />'
+      : bsfEscapeHtml(initials);
   }
 }
 

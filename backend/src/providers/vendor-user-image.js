@@ -97,6 +97,19 @@ export function decodeAccountAvatar({ mimeType, dataBase64 } = {}) {
   };
 }
 
+export function resolveVendorAvatarUrl(value, uploadUrl) {
+  const raw = typeof value === 'string' ? value.trim() : '';
+  if (!raw || raw === 'null' || raw === 'undefined') return null;
+  try {
+    const origin = new URL(uploadUrl || config.auth.vendor.userImageUploadUrl).origin;
+    const url = new URL(raw, origin);
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
 export function normalizeVendorAvatarUrl(value, uploadUrl) {
   const raw = typeof value === 'string' ? value.trim() : '';
   if (!raw) {

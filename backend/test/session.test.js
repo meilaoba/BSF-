@@ -51,6 +51,21 @@ test('public user payload does not expose vendor tokens', () => {
   assert.equal(Object.prototype.hasOwnProperty.call(user, 'refreshToken'), false);
 });
 
+test('public user payload resolves relative vendor avatar paths', () => {
+  const user = publicUser({
+    id: 'bf99f7e7-17f7-4f0a-98f5-0f386ee68d16',
+    role: 'user',
+    metadata: { vendor: { userIcon: '/user/uploaded_images/avatar.png' } }
+  });
+  assert.match(user.avatarUrl, /^https:\/\/.+\/user\/uploaded_images\/avatar\.png$/);
+  const missing = publicUser({
+    id: 'bf99f7e7-17f7-4f0a-98f5-0f386ee68d16',
+    role: 'user',
+    metadata: { vendor: { userIcon: 'null' } }
+  });
+  assert.equal(missing.avatarUrl, null);
+});
+
 test('public user payload preserves every assigned machine', () => {
   const user = publicUser({
     id: 'bf99f7e7-17f7-4f0a-98f5-0f386ee68d16',

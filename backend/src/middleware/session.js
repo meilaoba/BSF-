@@ -9,6 +9,7 @@ import {
   randomToken,
   sha256Hex,
 } from '../lib/crypto.js';
+import { resolveVendorAvatarUrl } from '../providers/vendor-user-image.js';
 
 const SESSION_COLUMNS = `
   s.id AS session_id,
@@ -100,7 +101,7 @@ export function publicUser(row) {
     clientId: row.client_id || null,
     machineId: machineIds[0] || row.machine_id || null,
     machineIds,
-    avatarUrl: metadata.vendor?.userIcon || null,
+    avatarUrl: resolveVendorAvatarUrl(metadata.vendor?.userIcon),
     vendorType: row.vendor_type == null ? null : Number(row.vendor_type),
     vendorParentId: metadata.vendor?.parentId || null,
   };

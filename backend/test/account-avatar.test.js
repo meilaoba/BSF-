@@ -11,6 +11,7 @@ const {
   decodeAccountAvatar,
   MAX_ACCOUNT_AVATAR_BYTES,
   normalizeVendorAvatarUrl,
+  resolveVendorAvatarUrl,
   uploadVendorUserImage,
 } = await import('../src/providers/vendor-user-image.js');
 const { updateVendorUserIcon } = await import('../src/providers/vendor-user.js');
@@ -55,6 +56,26 @@ test('vendor avatar URLs resolve safely against the upload service origin', () =
     'javascript:alert(1)',
     'https://vendor.example.test/user/uploadUserImage'
   ), /unsafe image URL/);
+});
+
+test('vendor login avatar paths resolve to absolute URLs and empty values stay empty', () => {
+  assert.equal(
+    resolveVendorAvatarUrl(
+      '/user/uploaded_images/avatar.png',
+      'https://vendor.example.test/user/uploadUserImage'
+    ),
+    'https://vendor.example.test/user/uploaded_images/avatar.png'
+  );
+  assert.equal(
+    resolveVendorAvatarUrl(
+      'https://cdn.example.test/avatar.png',
+      'https://vendor.example.test/user/uploadUserImage'
+    ),
+    'https://cdn.example.test/avatar.png'
+  );
+  assert.equal(resolveVendorAvatarUrl('null'), null);
+  assert.equal(resolveVendorAvatarUrl(''), null);
+  assert.equal(resolveVendorAvatarUrl('javascript:alert(1)'), null);
 });
 
 test('avatar upload uses the vendor images field and encrypted-session token', async () => {
