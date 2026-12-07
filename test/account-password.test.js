@@ -114,8 +114,8 @@ test('account avatar uses the signed-in session image and backend upload routes'
 });
 
 test('avatar frontend scripts use a cache-busting version', () => {
-  assert.match(indexHtml, /\/src\/ui\/api-client\.js\?v=20261207-avatar-compress-1/);
-  assert.match(indexHtml, /\/src\/ui\/pages\/account\.js\?v=20261207-avatar-compress-1/);
+  assert.match(indexHtml, /\/src\/ui\/api-client\.js\?v=20261207-avatar-compress-2/);
+  assert.match(indexHtml, /\/src\/ui\/pages\/account\.js\?v=20261207-avatar-compress-2/);
 });
 
 test('account avatar is resized and encoded before upload', async () => {
@@ -136,15 +136,17 @@ test('account avatar is resized and encoded before upload', async () => {
           height:0,
           getContext(){
             return {
+              fillStyle:'',
               imageSmoothingEnabled:false,
               imageSmoothingQuality:'low',
+              fillRect(){},
               drawImage(image, x, y, width, height){ drawn.width = width; drawn.height = height; }
             };
           },
           toDataURL(type, quality){
-            assert.equal(type, 'image/webp');
+            assert.equal(type, 'image/jpeg');
             assert.equal(quality, 0.85);
-            return 'data:image/webp;base64,AAAA';
+            return 'data:image/jpeg;base64,AAAA';
           }
         };
       }
@@ -169,6 +171,6 @@ test('account avatar is resized and encoded before upload', async () => {
     sandbox
   );
   assert.deepEqual(drawn, { width:1024, height:512 });
-  assert.equal(optimized.mimeType, 'image/webp');
+  assert.equal(optimized.mimeType, 'image/jpeg');
   assert.equal(optimized.dataBase64, 'AAAA');
 });

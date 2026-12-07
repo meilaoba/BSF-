@@ -13,6 +13,7 @@ const {
   normalizeVendorAvatarUrl,
   uploadVendorUserImage,
 } = await import('../src/providers/vendor-user-image.js');
+const { updateVendorUserIcon } = await import('../src/providers/vendor-user.js');
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const accountRoute = fs.readFileSync(path.join(root, 'src/routes/account.js'), 'utf8');
@@ -60,6 +61,11 @@ test('avatar upload uses the vendor images field and encrypted-session token', a
   let requestHeaders;
   let requestBody = Buffer.alloc(0);
   const server = http.createServer(async (req, res) => {
+    if (req.method === 'HEAD' && req.url === '/user/uploaded_images/test-avatar.png') {
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': '68' });
+      res.end();
+      return;
+    }
     requestHeaders = req.headers;
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
@@ -96,11 +102,60 @@ test('account avatar routes update both vendor and local profile state', () => {
   assert.match(accountRoute, /router\.post\('\/api\/v1\/account\/avatar'/);
   assert.match(accountRoute, /router\.delete\('\/api\/v1\/account\/avatar'/);
   assert.match(accountRoute, /uploadVendorUserImage\(\{ token, image \}\)/);
-  assert.match(accountRoute, /updateVendorUser\(/);
-  assert.match(accountRoute, /loadCollectorCredentials\(\{\s+vendorUserId: identity\.vendorParentId/s);
-  assert.match(accountRoute, /refreshCollectorCredentials\(/);
-  assert.match(accountRoute, /VENDOR_PARENT_SESSION_UNAVAILABLE/);
+  assert.match(accountRoute, /updateVendorUserIcon\(/);
+  assert.doesNotMatch(accountRoute, /loadCollectorCredentials/);
+  assert.doesNotMatch(accountRoute, /refreshCollectorCredentials/);
   assert.match(accountRoute, /'\{vendor,userIcon\}'/);
   assert.match(accountRoute, /action: 'account\.avatar\.update'/);
   assert.match(accountRoute, /action: 'account\.avatar\.remove'/);
+});
+
+test('avatar URL updates use the dedicated updateIcon endpoint', async () => {
+  const requests = [];
+  const server = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    requests.push({ url:req.url, token:req.headers.token, body });
+    res.writeHead(200, { 'Content-Type':'application/json' });
+    res.end(JSON.stringify(
+      requests.length === 1
+        ? { code:200, msg:'ok', data:null }
+        : { code:4003, msg:'update failed', data:null }
+    ));
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const address = server.address();
+    const updateUrl = `http://127.0.0.1:${address.port}/user/updateIcon`;
+    const avatarUrl = 'https://vendor.example.test/user/uploaded_images/avatar.webp';
+    const result = await updateVendorUserIcon({
+      token:'child-user-token',
+      id:71,
+      userIcon:avatarUrl,
+      updateUrl,
+    });
+    assert.deepEqual(result, {
+      id:71,
+      userIcon:avatarUrl,
+      message:'ok',
+    });
+    assert.deepEqual(requests[0], {
+      url:'/user/updateIcon',
+      token:'child-user-token',
+      body:{ id:71, userIcon:avatarUrl },
+    });
+
+    await assert.rejects(
+      updateVendorUserIcon({
+        token:'child-user-token',
+        id:71,
+        userIcon:avatarUrl,
+        updateUrl,
+      }),
+      (error) => error.code === 'VENDOR_USER_ICON_UPDATE_FAILED' && error.status === 404
+    );
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
 });

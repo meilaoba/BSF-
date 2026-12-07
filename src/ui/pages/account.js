@@ -133,13 +133,12 @@ async function accountOptimizeAvatar(file){
   if(!context) throw new Error('Image processing is unavailable');
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = 'high';
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, width, height);
   context.drawImage(image, 0, 0, width, height);
   if(typeof image.close === 'function') image.close();
 
-  let optimized = canvas.toDataURL('image/webp', ACCOUNT_AVATAR_QUALITY);
-  if(!/^data:image\/webp;base64,/i.test(optimized)){
-    optimized = canvas.toDataURL('image/png');
-  }
+  const optimized = canvas.toDataURL('image/jpeg', ACCOUNT_AVATAR_QUALITY);
   const comma = optimized.indexOf(',');
   const match = /^data:([^;]+);base64,/i.exec(optimized);
   if(comma < 0 || !match){

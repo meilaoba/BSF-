@@ -16,8 +16,10 @@ multipart field named `images`, then writes the returned URL to the user's
 1. The vendor user profile remains the authoritative source for the avatar URL.
 2. The browser sends a validated PNG, JPEG, WebP or GIF to the BSF backend as a
    Base64 JSON payload with a maximum decoded size of 10 MB. Before upload, the
-   browser resizes the image to a maximum dimension of 1024 pixels and prefers
-   WebP at quality 0.85 to keep avatar transfers small.
+   browser resizes the image to a maximum dimension of 1024 pixels, flattens
+   transparency onto white, and encodes JPEG at quality 0.85. The vendor image
+   service accepts WebP uploads but returns HTTP 400 when serving those URLs, so
+   WebP is not used for account avatars.
 3. The BSF backend verifies the declared MIME type against the file signature,
    uploads the image to the vendor service, and updates the vendor user's
    `userIcon`.
@@ -26,10 +28,10 @@ multipart field named `images`, then writes the returned URL to the user's
 5. Removing an avatar clears the vendor `userIcon` and removes the local mirror.
 6. The browser never receives the vendor token and never calls the vendor
    directly.
-7. Vendor child users cannot update their own `userIcon`; they receive vendor
-   code `2001`. For those users, the backend performs the upload and update with
-   the encrypted collector credential belonging to the child user's vendor
-   parent. The browser still never receives the parent token.
+7. Avatar URLs are written through the dedicated `POST /user/updateIcon`
+   endpoint. This endpoint accepts the signed-in child user's own token and the
+   target user ID, so avatar changes do not use `/user/update` or require a
+   parent-account collector credential.
 
 ## Rejected alternatives
 

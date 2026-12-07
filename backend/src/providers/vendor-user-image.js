@@ -129,6 +129,32 @@ export function normalizeVendorAvatarUrl(value, uploadUrl) {
   return url.href;
 }
 
+async function assertAvatarUrlReadable(avatarUrl, timeoutMs) {
+  let response;
+  try {
+    response = await fetch(avatarUrl, {
+      method: 'HEAD',
+      redirect: 'error',
+      headers: { Accept: 'image/*' },
+      signal: AbortSignal.timeout(Math.max(1000, Math.min(Number(timeoutMs) || 90000, 120000))),
+    });
+  } catch (error) {
+    throw new ProviderError(
+      'VENDOR_AVATAR_URL_UNREADABLE',
+      'Uploaded vendor avatar URL is not reachable',
+      { status: 502, retryable: true }
+    );
+  }
+  const contentType = String(response.headers.get('content-type') || '').toLowerCase();
+  if (!response.ok || !contentType.startsWith('image/')) {
+    throw new ProviderError(
+      'VENDOR_AVATAR_URL_UNREADABLE',
+      `Uploaded vendor avatar URL is not readable (HTTP ${response.status})`,
+      { status: 502 }
+    );
+  }
+}
+
 export async function uploadVendorUserImage({
   token,
   image,
@@ -209,5 +235,7 @@ export async function uploadVendorUserImage({
   const rawUrl = typeof body?.data === 'string'
     ? body.data
     : body?.data?.url || body?.data?.userIcon || null;
-  return normalizeVendorAvatarUrl(rawUrl, endpoint.toString());
+  const avatarUrl = normalizeVendorAvatarUrl(rawUrl, endpoint.toString());
+  await assertAvatarUrlReadable(avatarUrl, timeoutMs);
+  return avatarUrl;
 }

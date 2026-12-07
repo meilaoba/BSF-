@@ -110,6 +110,30 @@ function userUpdateUrl() {
   return url;
 }
 
+function userUpdateIconUrl(value) {
+  let url;
+  try {
+    url = new URL(value || config.auth.vendor.userUpdateIconUrl);
+  } catch {
+    throw new ProviderError(
+      'VENDOR_USER_ICON_UPDATE_CONFIGURATION_ERROR',
+      'Vendor user-icon update URL is invalid',
+      { status: 503 }
+    );
+  }
+  if (!['http:', 'https:'].includes(url.protocol)
+    || url.username
+    || url.password
+    || (config.env === 'production' && url.protocol !== 'https:')) {
+    throw new ProviderError(
+      'VENDOR_USER_ICON_UPDATE_CONFIGURATION_ERROR',
+      'Vendor user-icon update URL is not allowed',
+      { status: 503 }
+    );
+  }
+  return url;
+}
+
 function userDeleteUrl() {
   let url;
   try {
@@ -278,6 +302,61 @@ export async function updateVendorUser({
   });
   return {
     id: userId,
+    message: cleanText(response.body?.msg, 300),
+  };
+}
+
+export async function updateVendorUserIcon({
+  token,
+  id,
+  userIcon,
+  updateUrl,
+} = {}) {
+  const accessToken = cleanText(token, 8192);
+  const userId = integer(id, { min: 1 });
+  if (!accessToken) throw new ValidationError('A vendor access token is required');
+  if (!userId) throw new ValidationError('A vendor user id is required');
+  if (typeof userIcon !== 'string') {
+    throw new ValidationError('A vendor user icon value is required');
+  }
+  const icon = userIcon.trim();
+  if (icon.length > 2000) {
+    throw new ValidationError('Vendor user icon must be at most 2000 characters');
+  }
+
+  const response = await httpRequest({
+    url: userUpdateIconUrl(updateUrl).toString(),
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      token: accessToken,
+    },
+    body: { id: userId, userIcon: icon },
+    timeoutMs: config.auth.vendor.userTimeoutMs,
+    provider: 'Vendor user-icon update service',
+  });
+  if ([401, 403, 2002].includes(Number(response.body?.code))) {
+    throw new AppError('VENDOR_SESSION_EXPIRED', 'Vendor session has expired. Please sign in again.', {
+      status: 401,
+    });
+  }
+  if (Number(response.body?.code) === 4003) {
+    throw new AppError('VENDOR_USER_ICON_UPDATE_FAILED', 'Vendor user avatar update failed', {
+      status: 404,
+      details: { vendorCode: 4003 },
+    });
+  }
+  if (Number(response.body?.code) !== 200) {
+    throw new ProviderError(
+      'VENDOR_USER_ICON_UPDATE_REJECTED',
+      cleanText(response.body?.msg, 300) || 'Vendor user-icon update was rejected',
+      { status: 502, details: { vendorCode: Number(response.body?.code) } }
+    );
+  }
+  return {
+    id: userId,
+    userIcon: icon,
     message: cleanText(response.body?.msg, 300),
   };
 }
