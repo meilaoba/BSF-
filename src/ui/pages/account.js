@@ -4,7 +4,17 @@ function accountRoleLabel(){
 
 function accountUserRecord(){
   if(typeof userRecords === 'undefined' || !Array.isArray(userRecords)) return null;
-  return userRecords.find(function(user){ return user.username === currentUsername || user.email === currentUsername; }) || null;
+  const identity = String(currentUsername || '').toLowerCase();
+  return userRecords.find(function(user){
+    return String(user.username || '').toLowerCase() === identity
+      || String(user.email || '').toLowerCase() === identity;
+  }) || null;
+}
+
+function accountSessionUser(){
+  if(typeof window === 'undefined') return {};
+  const session = window.BSF_SESSION || {};
+  return window.BSF_USER_PROFILE || window.BSF_CURRENT_USER || session.user || {};
 }
 
 function accountStorageKey(suffix){
@@ -28,8 +38,17 @@ function accountInitials(name, email){
 function accountCurrentProfile(){
   const local = accountLocalProfile();
   const record = accountUserRecord();
-  const displayName = local.displayName || (record && record.name) || currentUsername.replace(/@.*/, '') || accountRoleLabel();
-  const email = local.email || (record && record.email) || currentUsername || '—';
+  const sessionUser = accountSessionUser();
+  const username = String(currentUsername || '');
+  const displayName = local.displayName
+    || sessionUser.fullName
+    || sessionUser.userName
+    || (record && record.name)
+    || username.replace(/@.*/, '')
+    || accountRoleLabel();
+  const email = sessionUser.email
+    || (record && record.email)
+    || (username.includes('@') ? username : '—');
   return { displayName:displayName, email:email, avatar:local.avatar || '' };
 }
 

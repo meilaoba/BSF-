@@ -46,3 +46,31 @@ test('managed and unmanaged vendor users expose password reset', () => {
   assert.match(apiClient, /resetVendorUserPassword:function/);
   assert.match(backendApi, /resetVendorUserPassword\(vendorUserId\)/);
 });
+
+test('account profile uses the signed-in email instead of the vendor username', () => {
+  const sandbox = {
+    currentRole:'user',
+    currentUsername:'TTT',
+    currentClient:'',
+    userRecords:[],
+    window:{
+      BSF_USER_PROFILE:{
+        userName:'TTT',
+        fullName:'TTT',
+        email:'12345678@qq.com'
+      }
+    },
+    localStorage:{
+      getItem(){ return JSON.stringify({ displayName:'TTT', email:'TTT' }); },
+      setItem(){}
+    },
+    document:{ getElementById(){ return null; } },
+    bsfEscapeHtml(value){ return String(value ?? ''); },
+    bsfSafeImageUrl(value){ return String(value || ''); },
+    setTimeout(){ return 0; }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(account, sandbox, { filename:'account.js' });
+  const profile = vm.runInContext('accountCurrentProfile()', sandbox);
+  assert.equal(profile.email, '12345678@qq.com');
+});
