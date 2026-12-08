@@ -13,7 +13,13 @@ function selectedUserRecord(){
 }
 
 function selectUserAction(key){
-  selectedUserKey = String(key || '');
+  const nextKey = String(key || '');
+  selectedUserKey = selectedUserKey === nextKey ? '' : nextKey;
+  renderUsers(document.getElementById('page-content'));
+}
+
+function clearUserSelection(){
+  selectedUserKey = '';
   renderUsers(document.getElementById('page-content'));
 }
 
@@ -78,7 +84,10 @@ function renderUsers(container){
       <div class="user-command-actions">
         <div class="user-selection-summary${selectedUser ? ' has-selection' : ''}">
           <span>${selectedUser ? 'Selected user' : 'Select a user from the table'}</span>
-          <strong>${bsfEscapeHtml(selectedLabel)}</strong>
+          <div class="user-selection-name">
+            <strong>${bsfEscapeHtml(selectedLabel)}</strong>
+            ${selectedUser ? '<button type="button" class="user-selection-clear" onclick="event.stopPropagation();clearUserSelection();" aria-label="Clear user selection" title="Clear selection">Clear</button>' : ''}
+          </div>
         </div>
         <div class="user-toolbar-actions">
           ${userToolbarButton('Edit', 'edit', 'secondary', canEdit)}
@@ -103,7 +112,7 @@ function renderUsers(container){
           ${safeUsers.map((u,i)=>`
             <tr class="user-table-row${u.selected?' is-selected':''}" onclick="selectUserAction('${u.selectionKey}')">
               <td class="user-select-cell">
-                <input type="radio" name="user-selection" value="${u.selectionKey}" ${u.selected?'checked':''} onchange="selectUserAction('${u.selectionKey}')" aria-label="Select ${u.username || u.name || 'user'}" />
+                <input type="radio" name="user-selection" value="${u.selectionKey}" ${u.selected?'checked':''} onclick="event.stopPropagation();selectUserAction('${u.selectionKey}')" aria-label="${u.selected ? 'Deselect' : 'Select'} ${u.username || u.name || 'user'}" />
               </td>
               <td style="padding:14px 20px;color:#f8fafc;font-weight:600;">${u.username || u.name || '—'}</td>
               <td style="padding:14px 20px;color:#94a3b8;">${u.email}</td>

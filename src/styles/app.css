@@ -88,6 +88,30 @@ body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #
   white-space: nowrap;
 }
 
+.user-selection-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.user-selection-clear {
+  padding: 2px 7px;
+  border: 1px solid #475569;
+  border-radius: 999px;
+  background: transparent;
+  color: #94a3b8;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.user-selection-clear:hover {
+  border-color: #64748b;
+  background: #263449;
+  color: #e2e8f0;
+}
+
 .user-selection-summary.has-selection strong {
   color: #f8fafc;
 }
