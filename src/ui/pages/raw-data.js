@@ -7,6 +7,9 @@ let rawDataHistoryLoading = false;
 let rawDataHistoryError = '';
 let rawDataHistoryRequestKey = '';
 let rawDataHistoryCompletedKey = '';
+let rawDataLiveRefreshTimer = null;
+let rawDataVisibilityBound = false;
+const RAW_DATA_LIVE_REFRESH_MS = 60 * 1000;
 function rawDataPad(value){ return String(value).padStart(2, '0'); }
 function rawDataInputValue(date){
   return date.getFullYear() + '-' + rawDataPad(date.getMonth() + 1) + '-' + rawDataPad(date.getDate()) + 'T' + rawDataPad(date.getHours()) + ':' + rawDataPad(date.getMinutes());
@@ -72,6 +75,27 @@ function rawDataHistoryStatusMarkup(){
     message = rawDataHistoryTotal ? rawDataHistoryTotal + ' saved sample' + (rawDataHistoryTotal === 1 ? '' : 's') + ' in the selected period' : 'No saved samples in the selected period';
   }
   return '<p id="raw-history-status" style="min-height:18px;margin:-6px 0 12px;color:' + color + ';font-size:12px;">' + bsfEscapeHtml(message) + (rawDataHistoryError ? ' <button onclick="retryRawDataHistory()" style="margin-left:8px;padding:2px 8px;background:#334155;border:1px solid #475569;border-radius:5px;color:#e2e8f0;cursor:pointer;font-size:11px;">Retry</button>' : '') + '</p>';
+}
+function stopRawDataLiveRefresh(){
+  if(rawDataLiveRefreshTimer){
+    clearInterval(rawDataLiveRefreshTimer);
+    rawDataLiveRefreshTimer = null;
+  }
+}
+function refreshRawDataIfVisible(){
+  if(currentPage !== 'raw-data') return;
+  if(typeof document.visibilityState === 'string' && document.visibilityState === 'hidden') return;
+  rawDataLoadHistory(true);
+}
+function startRawDataLiveRefresh(){
+  stopRawDataLiveRefresh();
+  rawDataLiveRefreshTimer = setInterval(refreshRawDataIfVisible, RAW_DATA_LIVE_REFRESH_MS);
+  if(!rawDataVisibilityBound && typeof document.addEventListener === 'function'){
+    rawDataVisibilityBound = true;
+    document.addEventListener('visibilitychange', function(){
+      if(document.visibilityState === 'visible') refreshRawDataIfVisible();
+    });
+  }
 }
 function retryRawDataHistory(){
   rawDataHistoryCompletedKey = '';
@@ -360,5 +384,6 @@ function renderRawData(container){
     </div>
   `;
   populateRawDataFilters(clients, clientDevices);
+  startRawDataLiveRefresh();
   setTimeout(function(){ rawDataLoadHistory(true); }, 0);
 }

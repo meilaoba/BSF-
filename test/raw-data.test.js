@@ -102,6 +102,9 @@ test('automatic raw-data rerenders force a fresh database query', () => {
   assert.match(source, /async function rawDataLoadHistory\(force\)/);
   assert.match(source, /if\(!force && rawDataHistoryCompletedKey === key\) return;/);
   assert.match(source, /setTimeout\(function\(\)\{ rawDataLoadHistory\(true\); \}, 0\)/);
+  assert.match(source, /RAW_DATA_LIVE_REFRESH_MS = 60 \* 1000/);
+  assert.match(source, /setInterval\(refreshRawDataIfVisible, RAW_DATA_LIVE_REFRESH_MS\)/);
+  assert.match(source, /addEventListener\('visibilitychange'/);
 });
 
 test('raw data request preserves the selected start and end times', () => {

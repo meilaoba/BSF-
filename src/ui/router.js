@@ -333,6 +333,7 @@ function navigate(page){
   const items = navItemsForCurrentRole();
   const allowedPages = new Set(items.map(function(item){ return item.id; }));
   if(!allowedPages.has(page)) page = (items[0] && items[0].id) || 'account';
+  if(typeof stopRawDataLiveRefresh === 'function') stopRawDataLiveRefresh();
   currentPage = page;
   renderNav();
   const content = document.getElementById('page-content');
