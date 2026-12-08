@@ -98,6 +98,12 @@ test('raw data uses saved samples and paginates exports instead of requesting 50
   assert.doesNotMatch(source, /BSF_LOAD_VENDOR_HISTORY/);
 });
 
+test('automatic raw-data rerenders force a fresh database query', () => {
+  assert.match(source, /async function rawDataLoadHistory\(force\)/);
+  assert.match(source, /if\(!force && rawDataHistoryCompletedKey === key\) return;/);
+  assert.match(source, /setTimeout\(function\(\)\{ rawDataLoadHistory\(true\); \}, 0\)/);
+});
+
 test('raw data request preserves the selected start and end times', () => {
   sandbox.rawDataFilters = {
     client:'',

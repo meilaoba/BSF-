@@ -78,7 +78,7 @@ function retryRawDataHistory(){
   rawDataHistoryError = '';
   rawDataLoadHistory();
 }
-async function rawDataLoadHistory(){
+async function rawDataLoadHistory(force){
   const key = rawDataHistoryViewKey();
   if(!window.BSF_LOAD_RAW_SAMPLES){
     rawDataHistoryCompletedKey = key;
@@ -86,7 +86,7 @@ async function rawDataLoadHistory(){
     return;
   }
   if(rawDataHistoryLoading && key === rawDataHistoryRequestKey) return;
-  if(rawDataHistoryCompletedKey === key) return;
+  if(!force && rawDataHistoryCompletedKey === key) return;
 
   rawDataHistoryLoading = true;
   rawDataHistoryRequestKey = key;
@@ -360,5 +360,5 @@ function renderRawData(container){
     </div>
   `;
   populateRawDataFilters(clients, clientDevices);
-  setTimeout(rawDataLoadHistory, 0);
+  setTimeout(function(){ rawDataLoadHistory(true); }, 0);
 }
