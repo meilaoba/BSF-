@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>User Actions Preview</title>
+  <link rel="stylesheet" href="../../src/styles/app.css" />
+  <style>
+    body { padding: 28px; }
+    .preview-shell {
+      width: 1100px;
+      overflow: hidden;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+    }
+    .preview-shell .user-command-bar {
+      margin-bottom: 0;
+      border: 0;
+      border-bottom: 1px solid #334155;
+      border-radius: 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      table-layout: fixed;
+    }
+    th, td {
+      vertical-align: middle;
+      border-bottom: 1px solid #334155;
+    }
+    th {
+      padding: 14px 18px;
+      text-align: left;
+      color: #94a3b8;
+      font-weight: 600;
+      background: #0f172a;
+    }
+    td {
+      padding: 14px 18px;
+      color: #94a3b8;
+    }
+    td:nth-child(2) {
+      color: #f8fafc;
+      font-weight: 600;
+    }
+    .pill {
+      display: inline-flex;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .role-user { background: rgba(16,185,129,.15); color: #10b981; }
+    .status-active { background: rgba(16,185,129,.15); color: #10b981; }
+    .user-table-row.is-selected { pointer-events: none; }
+  </style>
+</head>
+<body>
+  <div class="preview-shell">
+    <div class="user-command-bar">
+      <div class="user-command-main">
+        <button class="user-add-button">+ Add User</button>
+        <input type="text" placeholder="Search users..." class="user-search-input" />
+      </div>
+      <div class="user-command-actions">
+        <div class="user-selection-summary has-selection">
+          <span>Selected user</span>
+          <strong>TTT</strong>
+        </div>
+        <div class="user-toolbar-actions">
+          <button type="button" class="user-action-button user-action-secondary">Edit</button>
+          <button type="button" class="user-action-button user-action-primary">Devices</button>
+          <button type="button" class="user-action-button user-action-warning">Reset Password</button>
+          <button type="button" class="user-action-button user-action-danger">Delete</button>
+        </div>
+      </div>
+    </div>
+    <table>
+      <colgroup>
+        <col style="width:7%">
+        <col style="width:13%">
+        <col style="width:24%">
+        <col style="width:10%">
+        <col style="width:12%">
+        <col style="width:22%">
+        <col style="width:12%">
+      </colgroup>
+      <thead>
+        <tr>
+          <th style="text-align:center;">Select</th>
+          <th>Username</th>
+          <th>Email</th>
+          <th>Role</th>
+          <th>Client</th>
+          <th>Assigned Devices</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="user-table-row is-selected">
+          <td class="user-select-cell"><input type="radio" name="selection" checked /></td>
+          <td>TTT</td>
+          <td>3310103205@qq.com</td>
+          <td><span class="pill role-user">User</span></td>
+          <td>—</td>
+          <td>—</td>
+          <td><span class="pill status-active">Active</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</body>
+</html>

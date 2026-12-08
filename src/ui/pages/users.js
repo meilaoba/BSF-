@@ -1,4 +1,40 @@
 let userRecords = [];
+let selectedUserKey = '';
+
+function userSelectionKey(user){
+  if(!user) return '';
+  if(user.id) return 'local:' + user.id;
+  if(user.vendorUserId) return 'vendor:' + user.vendorUserId;
+  return '';
+}
+
+function selectedUserRecord(){
+  return userRecords.find(function(user){ return userSelectionKey(user) === selectedUserKey; }) || null;
+}
+
+function selectUserAction(key){
+  selectedUserKey = String(key || '');
+  renderUsers(document.getElementById('page-content'));
+}
+
+async function runSelectedUserAction(action){
+  const user = selectedUserRecord();
+  if(!user) return;
+  if(action === 'edit' && user.id) return openUserModal(user.id);
+  if(action === 'devices' && user.id && user.vendorUserId) return openUserAssignmentModal(user.id);
+  if(action === 'reset' && user.vendorUserId) return resetUserPassword(user.vendorUserId);
+  if(action === 'delete'){
+    if(user.id) return deleteUserRecord(user.id);
+    if(user.vendorUserId) return deleteVendorUserRecord(user.vendorUserId);
+  }
+}
+
+function userToolbarButton(label, action, variant, enabled){
+  return '<button type="button" class="user-action-button user-action-' + variant + '" ' +
+    'onclick="runSelectedUserAction(\'' + action + '\')" ' +
+    (enabled ? '' : 'disabled ') +
+    'aria-disabled="' + (enabled ? 'false' : 'true') + '">' + label + '</button>';
+}
 
 function renderUsers(container){
   const users = isClientScopedRole() ? userRecords.filter(function(user){ return user.client === currentClient; }) : userRecords;
@@ -8,6 +44,8 @@ function renderUsers(container){
     safe.assignedDevices = (user.machineNames || []).map(bsfEscapeHtml).join(', ');
     safe.userId = String(user.id || '').replace(/[^a-zA-Z0-9-]/g, '');
     safe.vendorUserId = String(user.vendorUserId || '').replace(/[^0-9]/g, '');
+    safe.selectionKey = userSelectionKey(user);
+    safe.selected = safe.selectionKey === selectedUserKey;
     safe.displayRole = user.isManaged === false ? 'Unmanaged' : user.role;
     safe.statusStyle = user.statusValue === 'disabled'
       ? 'background:rgba(239,68,68,0.15);color:#ef4444;'
@@ -16,38 +54,66 @@ function renderUsers(container){
         : 'background:rgba(16,185,129,0.15);color:#10b981;';
     return safe;
   });
+  if(selectedUserKey && !safeUsers.some(function(user){ return user.selectionKey === selectedUserKey; })){
+    selectedUserKey = '';
+  }
+  const selectedUser = selectedUserRecord();
+  const selectedLabel = selectedUser
+    ? (selectedUser.username || selectedUser.name || selectedUser.email || 'Selected user')
+    : 'No user selected';
+  const canEdit = Boolean(selectedUser && selectedUser.id);
+  const canDevices = Boolean(selectedUser && selectedUser.id && selectedUser.vendorUserId);
+  const canReset = Boolean(selectedUser && selectedUser.vendorUserId);
+  const canDelete = Boolean(selectedUser && (selectedUser.id || selectedUser.vendorUserId));
   container.innerHTML = `
     <div style="margin-bottom:24px;">
       <h2 style="font-size:22px;font-weight:700;color:#f8fafc;margin:0 0 8px;">User Management</h2>
       <p style="color:#64748b;font-size:14px;margin:0;">Manage platform users, roles and access permissions</p>
     </div>
-    <div style="display:flex;gap:12px;margin-bottom:20px;">
-      <button style="padding:10px 20px;background:#10b981;border:none;border-radius:8px;color:#fff;font-weight:600;font-size:14px;cursor:pointer;" onclick="openUserModal()">+ Add User</button>
-      <input type="text" placeholder="Search users..." style="padding:10px 16px;background:#1e293b;border:1px solid #334155;border-radius:8px;color:#e2e8f0;font-size:14px;min-width:260px;" />
+    <div class="user-command-bar">
+      <div class="user-command-main">
+        <button class="user-add-button" onclick="openUserModal()">+ Add User</button>
+        <input type="text" placeholder="Search users..." class="user-search-input" />
+      </div>
+      <div class="user-command-actions">
+        <div class="user-selection-summary${selectedUser ? ' has-selection' : ''}">
+          <span>${selectedUser ? 'Selected user' : 'Select a user from the table'}</span>
+          <strong>${bsfEscapeHtml(selectedLabel)}</strong>
+        </div>
+        <div class="user-toolbar-actions">
+          ${userToolbarButton('Edit', 'edit', 'secondary', canEdit)}
+          ${userToolbarButton('Devices', 'devices', 'primary', canDevices)}
+          ${userToolbarButton('Reset Password', 'reset', 'warning', canReset)}
+          ${userToolbarButton('Delete', 'delete', 'danger', canDelete)}
+        </div>
+      </div>
     </div>
     <div style="background:#1e293b;border-radius:12px;border:1px solid #334155;overflow:hidden;">
       <table style="width:100%;border-collapse:collapse;font-size:13px;">
         <thead><tr style="background:#0f172a;border-bottom:1px solid #334155;">
+          <th style="padding:14px 14px;text-align:center;color:#94a3b8;font-weight:600;width:52px;">Select</th>
           <th style="padding:14px 20px;text-align:left;color:#94a3b8;font-weight:600;">Username</th>
           <th style="padding:14px 20px;text-align:left;color:#94a3b8;font-weight:600;">Email</th>
           <th style="padding:14px 20px;text-align:left;color:#94a3b8;font-weight:600;">Role</th>
           <th style="padding:14px 20px;text-align:left;color:#94a3b8;font-weight:600;">Client</th>
           <th style="padding:14px 20px;text-align:left;color:#94a3b8;font-weight:600;">Assigned Devices</th>
           <th style="padding:14px 20px;text-align:left;color:#94a3b8;font-weight:600;">Status</th>
-          <th style="padding:14px 20px;text-align:left;color:#94a3b8;font-weight:600;">Actions</th>
         </tr></thead>
         <tbody>
           ${safeUsers.map((u,i)=>`
-            <tr style="border-bottom:1px solid #334155;background:${i%2===0?'#1e293b':'#1a2332'};">
+            <tr class="user-table-row${u.selected?' is-selected':''}" onclick="selectUserAction('${u.selectionKey}')">
+              <td class="user-select-cell">
+                <input type="radio" name="user-selection" value="${u.selectionKey}" ${u.selected?'checked':''} onchange="selectUserAction('${u.selectionKey}')" aria-label="Select ${u.username || u.name || 'user'}" />
+              </td>
               <td style="padding:14px 20px;color:#f8fafc;font-weight:600;">${u.username || u.name || '—'}</td>
               <td style="padding:14px 20px;color:#94a3b8;">${u.email}</td>
               <td style="padding:14px 20px;"><span style="padding:4px 10px;border-radius:20px;font-size:11px;font-weight:600;background:${u.displayRole==='Master Admin'?'rgba(239,68,68,0.15)':u.displayRole==='Client Admin'?'rgba(59,130,246,0.15)':u.displayRole==='Unmanaged'?'rgba(148,163,184,0.15)':'rgba(16,185,129,0.15)'};color:${u.displayRole==='Master Admin'?'#ef4444':u.displayRole==='Client Admin'?'#3b82f6':u.displayRole==='Unmanaged'?'#94a3b8':'#10b981'};">${u.displayRole}</span></td>
               <td style="padding:14px 20px;color:#e2e8f0;">${u.client}</td>
               <td style="padding:14px 20px;color:#94a3b8;">${u.assignedDevices || u.machineName || "—"}</td>
               <td style="padding:14px 20px;"><span style="padding:4px 10px;border-radius:20px;font-size:11px;font-weight:600;${u.statusStyle}">${u.status}</span></td>
-              <td style="padding:14px 20px;">${u.userId ? '<button onclick="openUserModal(\'' + u.userId + '\')" style="padding:6px 14px;background:#334155;border:none;border-radius:6px;color:#e2e8f0;font-size:12px;cursor:pointer;margin-right:6px;">Edit</button>' + (u.vendorUserId ? '<button onclick="openUserAssignmentModal(\'' + u.userId + '\')" style="padding:6px 14px;background:#1d4ed8;border:none;border-radius:6px;color:#fff;font-size:12px;cursor:pointer;margin-right:6px;">Devices</button><button onclick="resetUserPassword(\'' + u.vendorUserId + '\')" style="padding:6px 14px;background:#92400e;border:none;border-radius:6px;color:#fff;font-size:12px;cursor:pointer;margin-right:6px;">Reset Password</button>' : '') + '<button onclick="deleteUserRecord(\'' + u.userId + '\')" style="padding:6px 14px;background:#334155;border:none;border-radius:6px;color:#ef4444;font-size:12px;cursor:pointer;">Delete</button>' : (u.vendorUserId ? '<button onclick="resetUserPassword(\'' + u.vendorUserId + '\')" style="padding:6px 14px;background:#92400e;border:none;border-radius:6px;color:#fff;font-size:12px;cursor:pointer;margin-right:6px;">Reset Password</button><button onclick="deleteVendorUserRecord(\'' + u.vendorUserId + '\')" style="padding:6px 14px;background:#7f1d1d;border:none;border-radius:6px;color:#fff;font-size:12px;font-weight:600;cursor:pointer;">Delete Vendor Account</button>' : '<span style="color:#64748b;font-size:12px;">Vendor account only</span>')}</td>
             </tr>
           `).join('')}
+          ${safeUsers.length ? '' : '<tr><td colspan="7" style="padding:28px 20px;text-align:center;color:#64748b;">No users available.</td></tr>'}
         </tbody>
       </table>
     </div>

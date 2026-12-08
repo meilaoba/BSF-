@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const source = fs.readFileSync(path.join(root, 'src/ui/pages/users.js'), 'utf8');
+const appCss = fs.readFileSync(path.join(root, 'src/styles/app.css'), 'utf8');
+const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 
 test('Add User save submits a vendor user without a frontend exception', async () => {
   let created = null;
@@ -246,7 +248,7 @@ test('frontend mobile validation matches the backend acceptance cases', () => {
 
 test('filtered client user rows keep their original record ids for edit and delete', () => {
   assert.match(source, /safe\.userId = String\(user\.id \|\| ''\)/);
-  assert.match(source, /deleteUserRecord\(\\'' \+ u\.userId \+ '\\'\)/);
+  assert.match(source, /if\(action === 'delete'\)[\s\S]*deleteUserRecord\(user\.id\)/);
   assert.match(source, /userRecords\.findIndex\(function\(user\)\{ return String\(user\.id\) === String\(userRef\); \}\)/);
   assert.match(source, /if\(!user\.id\)\{ alert\('User record is incomplete\. Refresh the page and try again\.'\); return; \}/);
   assert.doesNotMatch(source, /onclick="deleteUserRecord\(\$\{i\}\)"/);
@@ -272,7 +274,7 @@ test('user management exposes vendor account update and complete device assignme
 test('unmanaged vendor accounts expose a vendor-only delete action', () => {
   assert.match(source, /safe\.vendorUserId = String\(user\.vendorUserId \|\| ''\)/);
   assert.match(source, /deleteVendorUserRecord/);
-  assert.match(source, /Delete Vendor Account/);
+  assert.match(source, /runSelectedUserAction/);
   assert.match(source, /There is no linked BSF user record/);
   assert.match(source, /window\.BSF_API\.deleteVendorUser\(vendorId\)/);
 });
@@ -352,4 +354,18 @@ test('device assignment modal loads assigned devices and submits the complete ch
     deviceIds:[30, 32],
   });
   assert.deepEqual(alerts, ['Device assignments updated']);
+});
+
+test('user actions live in a top toolbar controlled by one selected user', () => {
+  assert.match(source, /user-command-bar/);
+  assert.match(source, /userToolbarButton\(/);
+  assert.match(source, /type="radio" name="user-selection"/);
+  assert.match(source, /runSelectedUserAction/);
+  assert.match(appCss, /\.user-command-bar/);
+  assert.match(appCss, /\.user-table-row\.is-selected/);
+  assert.match(appCss, /\.user-action-button:disabled/);
+  assert.match(appCss, /\.user-action-button[\s\S]*min-height:\s*34px/);
+  assert.match(appCss, /\.user-action-danger:not\(:disabled\):hover/);
+  assert.match(indexHtml, /\/src\/styles\/app\.css\?v=20261208-user-actions-2/);
+  assert.match(indexHtml, /\/src\/ui\/pages\/users\.js\?v=20261208-user-actions-2/);
 });
