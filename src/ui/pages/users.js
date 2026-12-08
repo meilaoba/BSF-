@@ -66,7 +66,7 @@ function renderUsers(container){
   const selectedUser = selectedUserRecord();
   const selectedLabel = selectedUser
     ? (selectedUser.username || selectedUser.name || selectedUser.email || 'Selected user')
-    : 'No user selected';
+    : '';
   const canEdit = Boolean(selectedUser && selectedUser.id);
   const canDevices = Boolean(selectedUser && selectedUser.id && selectedUser.vendorUserId);
   const canReset = Boolean(selectedUser && selectedUser.vendorUserId);
@@ -82,13 +82,7 @@ function renderUsers(container){
         <input type="text" placeholder="Search users..." class="user-search-input" />
       </div>
       <div class="user-command-actions">
-        <div class="user-selection-summary${selectedUser ? ' has-selection' : ''}">
-          <span>${selectedUser ? 'Selected user' : 'Select a user from the table'}</span>
-          <div class="user-selection-name">
-            <strong>${bsfEscapeHtml(selectedLabel)}</strong>
-            ${selectedUser ? '<button type="button" class="user-selection-clear" onclick="event.stopPropagation();clearUserSelection();" aria-label="Clear user selection" title="Clear selection">Clear</button>' : ''}
-          </div>
-        </div>
+        ${selectedUser ? '<div class="user-selection-summary has-selection"><span>Selected user</span><div class="user-selection-name"><strong>' + bsfEscapeHtml(selectedLabel) + '</strong><button type="button" class="user-selection-clear" onclick="event.stopPropagation();clearUserSelection();" aria-label="Clear user selection" title="Clear selection">Clear</button></div></div>' : ''}
         <div class="user-toolbar-actions">
           ${userToolbarButton('Edit', 'edit', 'secondary', canEdit)}
           ${userToolbarButton('Devices', 'devices', 'primary', canDevices)}

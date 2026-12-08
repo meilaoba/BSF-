@@ -363,6 +363,8 @@ test('user actions live in a top toolbar controlled by one selected user', () =>
   assert.match(source, /runSelectedUserAction/);
   assert.match(source, /clearUserSelection/);
   assert.match(source, /selectedUserKey === nextKey \? '' : nextKey/);
+  assert.doesNotMatch(source, /No user selected/);
+  assert.doesNotMatch(source, /Select a user from the table/);
   assert.match(appCss, /\.user-command-bar/);
   assert.match(appCss, /\.user-table-row\.is-selected/);
   assert.match(appCss, /\.user-selection-clear/);
@@ -370,5 +372,5 @@ test('user actions live in a top toolbar controlled by one selected user', () =>
   assert.match(appCss, /\.user-action-button[\s\S]*min-height:\s*34px/);
   assert.match(appCss, /\.user-action-danger:not\(:disabled\):hover/);
   assert.match(indexHtml, /\/src\/styles\/app\.css\?v=20261208-user-actions-3/);
-  assert.match(indexHtml, /\/src\/ui\/pages\/users\.js\?v=20261208-user-actions-3/);
+  assert.match(indexHtml, /\/src\/ui\/pages\/users\.js\?v=20261208-user-actions-4/);
 });
