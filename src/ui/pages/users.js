@@ -71,6 +71,22 @@ function renderUsers(container){
   const canDevices = Boolean(selectedUser && selectedUser.id && selectedUser.vendorUserId);
   const canReset = Boolean(selectedUser && selectedUser.vendorUserId);
   const canDelete = Boolean(selectedUser && (selectedUser.id || selectedUser.vendorUserId));
+  const selectedContext = selectedUser ? `
+      <div class="user-command-context">
+        <div class="user-selection-summary has-selection">
+          <span>Selected user</span>
+          <div class="user-selection-name">
+            <strong>${bsfEscapeHtml(selectedLabel)}</strong>
+            <button type="button" class="user-selection-clear" onclick="event.stopPropagation();clearUserSelection();" aria-label="Clear user selection" title="Clear selection">Clear</button>
+          </div>
+        </div>
+        <div class="user-toolbar-actions">
+          ${userToolbarButton('Edit', 'edit', 'secondary', canEdit)}
+          ${userToolbarButton('Devices', 'devices', 'primary', canDevices)}
+          ${userToolbarButton('Reset Password', 'reset', 'warning', canReset)}
+          ${userToolbarButton('Delete', 'delete', 'danger', canDelete)}
+        </div>
+      </div>` : '';
   container.innerHTML = `
     <div style="margin-bottom:24px;">
       <h2 style="font-size:22px;font-weight:700;color:#f8fafc;margin:0 0 8px;">User Management</h2>
@@ -78,18 +94,10 @@ function renderUsers(container){
     </div>
     <div class="user-command-bar">
       <div class="user-command-main">
-        <button class="user-add-button" onclick="openUserModal()">+ Add User</button>
         <input type="text" placeholder="Search users..." class="user-search-input" />
+        <button class="user-add-button" onclick="openUserModal()">+ Add User</button>
       </div>
-      <div class="user-command-actions">
-        ${selectedUser ? '<div class="user-selection-summary has-selection"><span>Selected user</span><div class="user-selection-name"><strong>' + bsfEscapeHtml(selectedLabel) + '</strong><button type="button" class="user-selection-clear" onclick="event.stopPropagation();clearUserSelection();" aria-label="Clear user selection" title="Clear selection">Clear</button></div></div>' : ''}
-        <div class="user-toolbar-actions">
-          ${userToolbarButton('Edit', 'edit', 'secondary', canEdit)}
-          ${userToolbarButton('Devices', 'devices', 'primary', canDevices)}
-          ${userToolbarButton('Reset Password', 'reset', 'warning', canReset)}
-          ${userToolbarButton('Delete', 'delete', 'danger', canDelete)}
-        </div>
-      </div>
+      ${selectedContext}
     </div>
     <div style="background:#1e293b;border-radius:12px;border:1px solid #334155;overflow:hidden;">
       <table style="width:100%;border-collapse:collapse;font-size:13px;">

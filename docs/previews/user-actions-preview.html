@@ -61,13 +61,16 @@
   <div class="preview-shell">
     <div class="user-command-bar">
       <div class="user-command-main">
-        <button class="user-add-button">+ Add User</button>
         <input type="text" placeholder="Search users..." class="user-search-input" />
+        <button class="user-add-button">+ Add User</button>
       </div>
-      <div class="user-command-actions">
+      <div class="user-command-context">
         <div class="user-selection-summary has-selection">
           <span>Selected user</span>
-          <strong>TTT</strong>
+          <div class="user-selection-name">
+            <strong>TTT</strong>
+            <button type="button" class="user-selection-clear">Clear</button>
+          </div>
         </div>
         <div class="user-toolbar-actions">
           <button type="button" class="user-action-button user-action-secondary">Edit</button>
